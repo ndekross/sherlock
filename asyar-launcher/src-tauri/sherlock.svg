@@ -1,26 +1,51 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="briar" x2=".25" y2="1">
-      <stop stop-color="#ffbf69"/>
-      <stop offset=".46" stop-color="#d97635"/>
-      <stop offset="1" stop-color="#8e341c"/>
+    <radialGradient id="briar" cx=".23" cy=".29" r=".8">
+      <stop stop-color="#ffb357"/>
+      <stop offset=".42" stop-color="#e9742e"/>
+      <stop offset=".79" stop-color="#ae3d1d"/>
+      <stop offset=".94" stop-color="#792416"/>
+      <stop offset="1" stop-color="#b74b20"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff2af"/>
+      <stop offset=".26" stop-color="#ffce69"/>
+      <stop offset=".58" stop-color="#c97824"/>
+      <stop offset=".86" stop-color="#ffce68"/>
+      <stop offset="1" stop-color="#99511d"/>
     </linearGradient>
-    <linearGradient id="brass" x2="0" y2="1">
-      <stop stop-color="#fff3be"/>
-      <stop offset=".55" stop-color="#ffcf72"/>
-      <stop offset="1" stop-color="#ce8538"/>
+    <linearGradient id="smoke" x2=".3" y2="1">
+      <stop stop-color="#83c9b4"/>
+      <stop offset=".6" stop-color="#fff8da"/>
+      <stop offset="1" stop-color="#ffd889"/>
     </linearGradient>
+    <path id="stem" d="M508 591C641 538 606 345 788 351L791 343Q794 333 805 335L829 340Q839 342 837 353L827 400Q825 411 814 409L789 404Q781 403 782 393C666 388 722 615 554 690Z"/>
+    <path id="bowl" d="M202 516L489 464C507 541 477 598 550 567L600 661Q560 686 524 696C491 792 337 828 268 707C236 651 235 587 202 516Z"/>
+    <clipPath id="wood"><use href="#bowl"/></clipPath>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="188" fill="#093e36"/>
-  <path fill="#fff2d0" d="M351 419c65-82-145-90-37-203-28 90 162 110 37 203Z"/>
-  <path fill="#99c8ac" d="M412 364c14-51-85-73-4-143-25 56 69 76 4 143Z"/>
-  <path fill="#052820" d="M210 504h296l-9 101c120-23 135-175 273-175l34 48c-128 9-124 192-325 244-77 110-232 61-248-60Z"/>
-  <path fill="#ffedc4" d="M492 573c119-25 123-187 279-190l27-4 13 53-31 4c-126 10-119 185-286 227Z"/>
-  <path fill="#e6aa59" d="M602 552c74-73 87-144 203-146l6 26-31 4c-126 10-119 185-286 227l-1-29Z"/>
-  <path fill="url(#briar)" d="M208 483h298l-10 90q20-4 43-16l38 72q-42 30-99 53c-59 116-228 87-246-41Z"/>
-  <path fill="#ffb75d" d="M254 510h37l11 125q4 41 35 74-59-18-66-78Z"/>
-  <path fill="url(#brass)" d="M519 562l43-24 45 79-44 27Z"/>
-  <path fill="url(#brass)" d="M206 477h302v22c0 51-302 51-302 0Z"/>
-  <ellipse cx="357" cy="477" rx="151" ry="36" fill="#ffe5a1"/>
-  <ellipse cx="357" cy="475" rx="119" ry="19" fill="#502717"/>
+  <rect x="100" y="100" width="824" height="824" rx="188" fill="#073f38"/>
+  <g fill="#001f1e" opacity=".6" transform="translate(6 24)">
+    <use href="#stem"/>
+    <use href="#bowl"/>
+  </g>
+  <path fill="url(#smoke)" d="M335 423C414 342 219 333 315 229C299 305 443 320 491 270C539 220 425 202 404 256C405 173 572 166 556 263C544 333 443 343 391 321C429 368 384 408 335 423Z"/>
+  <use href="#stem" fill="#e9af56"/>
+  <path fill="#fff1ca" d="M508 591C641 538 606 345 788 351L791 343Q794 333 805 335L829 340Q839 342 837 353L831 381L784 374C642 371 705 580 544 653Z"/>
+  <path fill="#fffdf1" d="M594 542C656 445 647 351 778 359C663 373 678 476 594 542Z"/>
+  <use href="#bowl" fill="url(#briar)"/>
+  <g clip-path="url(#wood)" fill="none" stroke="#842517" opacity=".38" stroke-linecap="round">
+    <path stroke-width="8" d="M316 539C361 619 295 746 432 791M387 510C458 571 313 713 458 784M443 497C513 578 370 698 511 757"/>
+    <path stroke-width="4" d="M332 543C389 632 280 699 460 805M370 531C410 603 316 722 440 775M429 510C464 569 390 632 440 704M481 546C448 617 449 700 547 712"/>
+  </g>
+  <path fill="#ffda83" d="M263 566L292 565C309 612 287 663 341 725C278 697 288 624 263 566Z"/>
+  <g transform="rotate(-29 567 618)">
+    <rect x="539" y="561" width="56" height="115" rx="8" fill="url(#gold)"/>
+    <path stroke="#8d4618" stroke-width="5" d="M549 563V674M585 563V674"/>
+  </g>
+  <g transform="rotate(-10 345 488)">
+    <path fill="url(#gold)" d="M193 488H497V513C497 571 193 571 193 513Z"/>
+    <ellipse cx="345" cy="488" rx="152" ry="48" fill="#ffe198"/>
+    <ellipse cx="345" cy="487" rx="121" ry="29" fill="#431f17"/>
+    <path fill="#8b3b1c" d="M224 487C224 448 466 448 466 487C424 466 266 466 224 487Z"/>
+  </g>
 </svg>
