@@ -178,6 +178,15 @@ export interface WindowBoundsUpdate {
   height?: number;
 }
 
+export async function windowPlaceApp(
+  bundleId: string,
+  presetId: string,
+  display: number,
+  launch: boolean,
+): Promise<void> {
+  return invokeSafe<void>('window_place_app', { bundleId, presetId, display, launch });
+}
+
 export async function windowGetBounds(): Promise<WindowBounds> {
   return invokeSafe<WindowBounds>('window_management_get_bounds');
 }

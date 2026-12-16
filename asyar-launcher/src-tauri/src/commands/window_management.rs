@@ -138,6 +138,10 @@ pub fn window_management_get_monitors(
 ) -> Result<Vec<WindowBounds>, AppError> {
     permissions.check(&extension_id, "window:manage")?;
 
+    monitor_bounds(&app)
+}
+
+fn monitor_bounds(app: &tauri::AppHandle) -> Result<Vec<WindowBounds>, AppError> {
     let monitors = app
         .available_monitors()
         .map_err(|e| AppError::Platform(format!("available_monitors: {e}")))?;
@@ -197,22 +201,7 @@ pub fn window_management_apply_preset(
         }
     };
 
-    let monitor_bounds: Vec<WindowBounds> = app
-        .available_monitors()
-        .map_err(|e| AppError::Platform(format!("available_monitors: {e}")))?
-        .into_iter()
-        .map(|m| {
-            let scale = m.scale_factor();
-            let size = m.size().to_logical::<f64>(scale);
-            let pos = m.position().to_logical::<f64>(scale);
-            WindowBounds {
-                x: pos.x,
-                y: pos.y,
-                width: size.width,
-                height: size.height,
-            }
-        })
-        .collect();
+    let monitor_bounds = monitor_bounds(&app)?;
 
     let action = crate::window_management::layout::calculate_preset_action(
         &preset_id,
@@ -372,6 +361,50 @@ pub async fn window_management_close_window(
     Err(AppError::Platform(
         "Window management is not supported on this platform.".to_string(),
     ))
+}
+
+/// Places the first standard window of the app with the exact bundle ID at a
+/// geometry preset (shared with `window_management_apply_preset`) on the
+/// display at zero-based index `display`.
+///
+/// macOS-only. An out-of-range `display` (disconnected) falls back to the
+/// primary display. When `launch` is true and the app is not running, it is
+/// started with `open -b <bundle_id>` and readiness is retried with a bounded
+/// loop; the blocking work runs off the main thread via `spawn_blocking`.
+#[tauri::command]
+#[allow(unused_variables)]
+pub async fn window_place_app(
+    app: tauri::AppHandle,
+    permissions: tauri::State<'_, ExtensionPermissionRegistry>,
+    extension_id: Option<String>,
+    bundle_id: String,
+    preset_id: String,
+    display: usize,
+    launch: bool,
+) -> Result<(), AppError> {
+    permissions.check(&extension_id, "window:manage")?;
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(move || {
+            crate::window_management::macos::place_app_window_with_monitors(
+                &monitor_bounds(&app)?,
+                &bundle_id,
+                &preset_id,
+                display,
+                launch,
+            )
+        })
+        .await
+        .map_err(|e| AppError::Platform(format!("window placement task failed: {e}")))?
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (bundle_id, preset_id, display, launch);
+        Err(AppError::Platform(
+            "Targeted app placement is only supported on macOS.".to_string(),
+        ))
+    }
 }
 
 #[cfg(test)]

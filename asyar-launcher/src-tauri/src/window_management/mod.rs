@@ -1,4 +1,5 @@
 pub mod layout;
+pub mod placement;
 pub mod types;
 pub use types::{validate_bounds_update, AppWindowInfo, WindowBounds, WindowBoundsUpdate};
 

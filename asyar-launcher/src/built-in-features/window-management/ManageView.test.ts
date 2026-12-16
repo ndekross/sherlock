@@ -5,6 +5,12 @@ import ManageView from './ManageView.svelte';
 import { windowManagementState } from './state.svelte';
 import { actionService } from '../../services/action/actionService.svelte';
 import { renameLayout } from './layoutLifecycle';
+import { viewManager } from '../../services/extension/viewManager.svelte';
+
+vi.mock('../../lib/keyboard/hostPlatform', async (original) => ({
+  ...(await original<typeof import('../../lib/keyboard/hostPlatform')>()),
+  getHostPlatform: () => 'macos',
+}));
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
@@ -45,8 +51,35 @@ describe('WindowManagement ManageView', () => {
   });
 
   afterEach(() => {
+    windowManagementState.editingLayoutId = null;
     windowManagementState.reset();
     vi.restoreAllMocks();
+  });
+
+  it('opens the selected app layout for editing and clears its id for a new layout', async () => {
+    const navigate = vi.spyOn(viewManager, 'navigateToView').mockImplementation(() => {});
+    windowManagementState.customLayouts = [
+      {
+        id: 'work',
+        name: 'Work',
+        apps: [
+          {
+            bundleId: 'com.test.editor',
+            appName: 'Editor',
+            presetId: 'left-half',
+            display: 0,
+            launch: true,
+          },
+        ],
+      },
+    ];
+    render(ManageView);
+    const actions = actionService.getAllActions();
+    await actions.find((a) => a.id === 'window-management:edit-app-layout')?.execute();
+    expect(windowManagementState.editingLayoutId).toBe('work');
+    expect(navigate).toHaveBeenCalledWith('window-management/AppLayoutView', { searchable: false });
+    await actions.find((a) => a.id === 'window-management:create-app-layout')?.execute();
+    expect(windowManagementState.editingLayoutId).toBeNull();
   });
 
   it('registers Mod+Shift+E rename action for selected layout', () => {

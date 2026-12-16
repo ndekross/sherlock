@@ -2,6 +2,10 @@ import type { AppWindowInfo } from '../../bindings';
 import type { WindowBounds, WindowBoundsUpdate } from '../../lib/ipc/commands';
 import * as commands from '../../lib/ipc/commands';
 
+// Launching applications is outside the extension registry's window:manage grant.
+export const placeApp: typeof commands.windowPlaceApp = (...args) =>
+  commands.windowPlaceApp(...args);
+
 export interface IWindowManagementService {
   getWindowBounds(): Promise<WindowBounds>;
   setWindowBounds(update: WindowBoundsUpdate): Promise<void>;

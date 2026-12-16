@@ -160,6 +160,15 @@
       "mode": "background"
     },
     {
+      "id": "create-app-layout",
+      "name": "Create App Layout",
+      "description": "Arrange apps across displays and save the layout as a command",
+      "trigger": "create app layout window workspace arrange",
+      "icon": "assets/manage-layouts.png",
+      "mode": "view",
+      "component": "AppLayoutView"
+    },
+    {
       "id": "manage-layouts",
       "name": "Manage Window Layouts",
       "description": "View, add, and delete custom window layouts",

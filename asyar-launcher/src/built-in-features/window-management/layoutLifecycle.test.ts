@@ -33,10 +33,10 @@ vi.mock('../shortcuts/shortcutService', () => ({
 }));
 
 vi.mock('../../services/windowManagement/windowManagementService', () => ({
+  placeApp,
   windowManagementService: {
     getWindowBounds: mockGetWindowBounds,
     setWindowBounds: mockSetWindowBounds,
-    placeApp,
   },
 }));
 

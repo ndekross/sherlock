@@ -160,101 +160,133 @@ pub fn get_window_bounds() -> Result<WindowBounds, AppError> {
     }
 }
 
+/// Writes the set fields of `update` onto a specific AX window element,
+/// reading the current value for any axis the update leaves unset.
+///
+/// # Safety
+/// `window_ref` must be a valid, retained AX window element owned by the caller.
+unsafe fn apply_bounds_update(
+    window_ref: *mut c_void,
+    update: &WindowBoundsUpdate,
+) -> Result<(), AppError> {
+    // Write position if x or y was specified
+    if update.x.is_some() || update.y.is_some() {
+        let mut current_point = CGPoint { x: 0.0, y: 0.0 };
+        if update.x.is_none() || update.y.is_none() {
+            let pos_attr = NSString::from_str("AXPosition");
+            let mut pos_ref: *mut c_void = ptr::null_mut();
+            let err = AXUIElementCopyAttributeValue(
+                window_ref,
+                Retained::as_ptr(&pos_attr) as *mut _,
+                &mut pos_ref,
+            );
+            if err != 0 || pos_ref.is_null() {
+                return Err(AppError::Platform(format!("AXPosition read error: {err}")));
+            }
+            AXValueGetValue(
+                pos_ref,
+                K_AX_VALUE_CG_POINT,
+                &mut current_point as *mut _ as *mut c_void,
+            );
+            CFRelease(pos_ref);
+        }
+        let point = CGPoint {
+            x: update.x.unwrap_or(current_point.x),
+            y: update.y.unwrap_or(current_point.y),
+        };
+        let ax_pos = AXValueCreate(K_AX_VALUE_CG_POINT, &point as *const _ as *const c_void);
+        if ax_pos.is_null() {
+            return Err(AppError::Platform(
+                "AXValueCreate(CGPoint) failed".to_string(),
+            ));
+        }
+        let write_pos_attr = NSString::from_str("AXPosition");
+        let err = AXUIElementSetAttributeValue(
+            window_ref,
+            Retained::as_ptr(&write_pos_attr) as *mut _,
+            ax_pos,
+        );
+        CFRelease(ax_pos);
+        if err != 0 {
+            return Err(AppError::Platform(format!("AXPosition write error: {err}")));
+        }
+    }
+
+    // Write size if width or height was specified
+    if update.width.is_some() || update.height.is_some() {
+        let mut current_size = CGSize {
+            width: 0.0,
+            height: 0.0,
+        };
+        if update.width.is_none() || update.height.is_none() {
+            let size_attr = NSString::from_str("AXSize");
+            let mut size_ref: *mut c_void = ptr::null_mut();
+            let err = AXUIElementCopyAttributeValue(
+                window_ref,
+                Retained::as_ptr(&size_attr) as *mut _,
+                &mut size_ref,
+            );
+            if err != 0 || size_ref.is_null() {
+                return Err(AppError::Platform(format!("AXSize read error: {err}")));
+            }
+            AXValueGetValue(
+                size_ref,
+                K_AX_VALUE_CG_SIZE,
+                &mut current_size as *mut _ as *mut c_void,
+            );
+            CFRelease(size_ref);
+        }
+        let cgsize = CGSize {
+            width: update.width.unwrap_or(current_size.width),
+            height: update.height.unwrap_or(current_size.height),
+        };
+        let ax_size = AXValueCreate(K_AX_VALUE_CG_SIZE, &cgsize as *const _ as *const c_void);
+        if ax_size.is_null() {
+            return Err(AppError::Platform(
+                "AXValueCreate(CGSize) failed".to_string(),
+            ));
+        }
+        let write_size_attr = NSString::from_str("AXSize");
+        let err = AXUIElementSetAttributeValue(
+            window_ref,
+            Retained::as_ptr(&write_size_attr) as *mut _,
+            ax_size,
+        );
+        CFRelease(ax_size);
+        if err != 0 {
+            return Err(AppError::Platform(format!("AXSize write error: {err}")));
+        }
+    }
+
+    Ok(())
+}
+
+/// Toggles fullscreen on a specific AX window element.
+///
+/// # Safety
+/// `window_ref` must be a valid, retained AX window element owned by the caller.
+unsafe fn set_fullscreen_for_element(
+    window_ref: *mut c_void,
+    enable: bool,
+) -> Result<(), AppError> {
+    let value = if enable {
+        kCFBooleanTrue
+    } else {
+        kCFBooleanFalse
+    };
+    let full_attr = NSString::from_str("AXFullScreen");
+    AXUIElementSetAttributeValue(window_ref, Retained::as_ptr(&full_attr) as *mut _, value);
+    Ok(())
+}
+
 pub fn set_window_bounds(update: &WindowBoundsUpdate) -> Result<(), AppError> {
     check_ax_permission()?;
     unsafe {
         // Acquire window element once — all reads and writes use this same ref.
         let window_ref = get_focused_window_element()?;
-
-        // Read current position
-        let pos_attr = NSString::from_str("AXPosition");
-        let mut pos_ref: *mut c_void = ptr::null_mut();
-        let err = AXUIElementCopyAttributeValue(
-            window_ref,
-            Retained::as_ptr(&pos_attr) as *mut _,
-            &mut pos_ref,
-        );
-        if err != 0 || pos_ref.is_null() {
-            CFRelease(window_ref);
-            return Err(AppError::Platform(format!("AXPosition read error: {err}")));
-        }
-        let mut current_point = CGPoint { x: 0.0, y: 0.0 };
-        AXValueGetValue(
-            pos_ref,
-            K_AX_VALUE_CG_POINT,
-            &mut current_point as *mut _ as *mut c_void,
-        );
-        CFRelease(pos_ref);
-
-        // Read current size
-        let size_attr = NSString::from_str("AXSize");
-        let mut size_ref: *mut c_void = ptr::null_mut();
-        let err = AXUIElementCopyAttributeValue(
-            window_ref,
-            Retained::as_ptr(&size_attr) as *mut _,
-            &mut size_ref,
-        );
-        if err != 0 || size_ref.is_null() {
-            CFRelease(window_ref);
-            return Err(AppError::Platform(format!("AXSize read error: {err}")));
-        }
-        let mut current_size = CGSize {
-            width: 0.0,
-            height: 0.0,
-        };
-        AXValueGetValue(
-            size_ref,
-            K_AX_VALUE_CG_SIZE,
-            &mut current_size as *mut _ as *mut c_void,
-        );
-        CFRelease(size_ref);
-
-        // Write position if x or y was specified
-        if update.x.is_some() || update.y.is_some() {
-            let point = CGPoint {
-                x: update.x.unwrap_or(current_point.x),
-                y: update.y.unwrap_or(current_point.y),
-            };
-            let ax_pos = AXValueCreate(K_AX_VALUE_CG_POINT, &point as *const _ as *const c_void);
-            if ax_pos.is_null() {
-                CFRelease(window_ref);
-                return Err(AppError::Platform(
-                    "AXValueCreate(CGPoint) failed".to_string(),
-                ));
-            }
-            let write_pos_attr = NSString::from_str("AXPosition");
-            AXUIElementSetAttributeValue(
-                window_ref,
-                Retained::as_ptr(&write_pos_attr) as *mut _,
-                ax_pos,
-            );
-            CFRelease(ax_pos);
-        }
-
-        // Write size if width or height was specified
-        if update.width.is_some() || update.height.is_some() {
-            let cgsize = CGSize {
-                width: update.width.unwrap_or(current_size.width),
-                height: update.height.unwrap_or(current_size.height),
-            };
-            let ax_size = AXValueCreate(K_AX_VALUE_CG_SIZE, &cgsize as *const _ as *const c_void);
-            if ax_size.is_null() {
-                CFRelease(window_ref);
-                return Err(AppError::Platform(
-                    "AXValueCreate(CGSize) failed".to_string(),
-                ));
-            }
-            let write_size_attr = NSString::from_str("AXSize");
-            AXUIElementSetAttributeValue(
-                window_ref,
-                Retained::as_ptr(&write_size_attr) as *mut _,
-                ax_size,
-            );
-            CFRelease(ax_size);
-        }
-
+        let result = apply_bounds_update(window_ref, update);
         CFRelease(window_ref);
-        Ok(())
+        result
     }
 }
 
@@ -262,15 +294,9 @@ pub fn set_window_fullscreen(enable: bool) -> Result<(), AppError> {
     check_ax_permission()?;
     unsafe {
         let window_ref = get_focused_window_element()?;
-        let value = if enable {
-            kCFBooleanTrue
-        } else {
-            kCFBooleanFalse
-        };
-        let full_attr = NSString::from_str("AXFullScreen");
-        AXUIElementSetAttributeValue(window_ref, Retained::as_ptr(&full_attr) as *mut _, value);
+        let result = set_fullscreen_for_element(window_ref, enable);
         CFRelease(window_ref);
-        Ok(())
+        result
     }
 }
 
@@ -674,6 +700,212 @@ pub fn close_window(id: &str) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Finds the process ID of the running application with the exact bundle ID.
+///
+/// Resolution goes through `NSRunningApplication` — never the frontmost app —
+/// so the result is an exact bundle-ID match. Returns `None` when no such
+/// application is running (or the bundle ID is empty).
+pub fn find_app_pid(bundle_id: &str) -> Option<i32> {
+    if bundle_id.is_empty() {
+        return None;
+    }
+    unsafe {
+        let cls = AnyClass::get("NSRunningApplication")?;
+        let bid = NSString::from_str(bundle_id);
+        // `+[NSRunningApplication runningApplicationsWithBundleIdentifier:]`
+        // returns an array; an empty or nil result means the app is not running.
+        let apps: *mut AnyObject = msg_send![cls, runningApplicationsWithBundleIdentifier: &*bid];
+        if apps.is_null() {
+            return None;
+        }
+        let count: usize = msg_send![apps, count];
+        if count == 0 {
+            return None;
+        }
+        let app: *mut AnyObject = msg_send![apps, objectAtIndex: 0usize];
+        if app.is_null() {
+            return None;
+        }
+        let pid: i32 = msg_send![app, processIdentifier];
+        Some(pid)
+    }
+}
+
+/// Wait for a usable window, not just process registration.
+///
+/// The polling sleep requires this to run off the main thread; the Tauri
+/// command wraps the whole placement in `spawn_blocking`.
+fn launch_and_wait_for_app(bundle_id: &str) -> Result<CFType, AppError> {
+    let output = std::process::Command::new("/usr/bin/open")
+        .arg("-b")
+        .arg(bundle_id)
+        .output()
+        .map_err(|e| AppError::Platform(format!("failed to run `open -b {bundle_id}`: {e}")))?;
+    if !output.status.success() {
+        let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let detail = if detail.is_empty() {
+            format!("exit status {}", output.status)
+        } else {
+            detail
+        };
+        return Err(AppError::NotFound(format!(
+            "`open -b {bundle_id}` failed: {detail}"
+        )));
+    }
+
+    for _ in 0..crate::window_management::placement::LAUNCH_MAX_ATTEMPTS {
+        std::thread::sleep(crate::window_management::placement::LAUNCH_POLL_INTERVAL);
+        if let Some(pid) = find_app_pid(bundle_id) {
+            if let Ok(window) = unsafe { find_first_standard_window(pid) } {
+                return Ok(window);
+            }
+        }
+    }
+    Err(AppError::NotFound(format!(
+        "app {bundle_id} did not become ready within {:?} of launch",
+        crate::window_management::placement::LAUNCH_POLL_INTERVAL
+            * crate::window_management::placement::LAUNCH_MAX_ATTEMPTS
+    )))
+}
+
+/// Reads a window element's AXSubrole and reports whether it is a standard
+/// window (`AXStandardWindow`). Unreadable subroles count as non-standard.
+///
+/// # Safety
+/// `win_elem` must be a valid AX window element retained by the caller.
+unsafe fn is_standard_window(win_elem: *mut c_void) -> bool {
+    let subrole_attr = NSString::from_str("AXSubrole");
+    let mut subrole_ref: *mut c_void = ptr::null_mut();
+    if AXUIElementCopyAttributeValue(
+        win_elem,
+        Retained::as_ptr(&subrole_attr) as *mut _,
+        &mut subrole_ref,
+    ) != 0
+        || subrole_ref.is_null()
+    {
+        return false;
+    }
+    let subrole: CFString = CFString::wrap_under_create_rule(subrole_ref as _);
+    subrole == "AXStandardWindow"
+}
+
+/// Returns the first standard window element of the app with `pid`.
+///
+/// Prefers the first window whose AXSubrole is `AXStandardWindow`; falls back
+/// to the first window. Retain the result beyond the AXWindows array lifetime.
+///
+/// # Safety
+/// Must run with Accessibility permission granted.
+unsafe fn find_first_standard_window(pid: i32) -> Result<CFType, AppError> {
+    let app_elem = AXUIElementCreateApplication(pid);
+    if app_elem.is_null() {
+        return Err(AppError::Platform(
+            "AXUIElementCreateApplication returned null".to_string(),
+        ));
+    }
+
+    let windows_attr = NSString::from_str("AXWindows");
+    let mut windows_ref: *mut c_void = ptr::null_mut();
+    let err = AXUIElementCopyAttributeValue(
+        app_elem,
+        Retained::as_ptr(&windows_attr) as *mut _,
+        &mut windows_ref,
+    );
+    if err != 0 || windows_ref.is_null() {
+        CFRelease(app_elem);
+        return Err(AppError::Platform(format!(
+            "AXWindows unavailable (code {err}). Ensure Accessibility permission is granted."
+        )));
+    }
+
+    let win_array: CFArray<CFType> = CFArray::wrap_under_create_rule(windows_ref as _);
+    let mut fallback: *mut c_void = ptr::null_mut();
+    for i in 0..win_array.len() {
+        let Some(w) = win_array.get(i) else {
+            continue;
+        };
+        let win_elem = w.as_CFTypeRef() as *mut c_void;
+        if is_standard_window(win_elem) {
+            CFRelease(app_elem);
+            return Ok(CFType::wrap_under_get_rule(win_elem.cast()));
+        }
+        if fallback.is_null() {
+            fallback = win_elem;
+        }
+    }
+
+    CFRelease(app_elem);
+    if fallback.is_null() {
+        return Err(AppError::NotFound(format!(
+            "application with pid {pid} has no windows"
+        )));
+    }
+    Ok(CFType::wrap_under_get_rule(fallback.cast()))
+}
+
+/// Places the first standard window of the app with the exact bundle ID at a
+/// geometry preset on the display at zero-based index `display`.
+///
+/// - `monitors` lists the connected displays in `window_management_get_monitors`
+///   order; an out-of-range `display` (disconnected) falls back to the primary.
+/// - The app is resolved by exact bundle ID, never the frontmost app. When it
+///   is not running and `launch` is true, it is started with `open -b` and
+///   readiness retried with a bounded loop (off the main thread).
+/// - Preset IDs are the shared window_management geometry presets.
+pub fn place_app_window_with_monitors(
+    monitors: &[WindowBounds],
+    bundle_id: &str,
+    preset_id: &str,
+    display: usize,
+    launch: bool,
+) -> Result<(), AppError> {
+    if monitors.is_empty() {
+        return Err(AppError::Platform("No displays are connected.".to_string()));
+    }
+
+    // Validate the preset and resolve target geometry before touching the app.
+    let display_index =
+        crate::window_management::placement::resolve_display_index(monitors, display);
+    let target = &monitors[display_index];
+    let action = crate::window_management::placement::preset_action_for_monitor(preset_id, target)?;
+
+    // Resolve the target app by exact bundle ID — not the frontmost app.
+    let pid = find_app_pid(bundle_id);
+    if pid.is_none() && !launch {
+        return Err(AppError::NotFound(format!(
+            "No running application with bundle ID \"{bundle_id}\"."
+        )));
+    }
+
+    check_ax_permission()?;
+
+    unsafe {
+        let window = match pid {
+            Some(pid) => find_first_standard_window(pid)?,
+            None => launch_and_wait_for_app(bundle_id)?,
+        };
+        let window_ref = window.as_CFTypeRef() as *mut c_void;
+        match action {
+            crate::window_management::layout::PresetAction::Fullscreen(_) => {
+                // Fill the selected display without creating a separate macOS Space.
+                apply_bounds_update(
+                    window_ref,
+                    &WindowBoundsUpdate {
+                        x: Some(target.x),
+                        y: Some(target.y),
+                        width: Some(target.width),
+                        height: Some(target.height),
+                    },
+                )
+            }
+            crate::window_management::layout::PresetAction::Bounds(update) => {
+                apply_bounds_update(window_ref, &update)
+            }
+            crate::window_management::layout::PresetAction::Noop => Ok(()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -706,5 +938,77 @@ mod tests {
             err,
             AppError::Permission(_) | AppError::Validation(_)
         ));
+    }
+
+    fn single_monitor() -> Vec<WindowBounds> {
+        vec![WindowBounds {
+            x: 0.0,
+            y: 0.0,
+            width: 1920.0,
+            height: 1080.0,
+        }]
+    }
+
+    const NOT_INSTALLED_BUNDLE: &str = "com.asyar.definitely-not-installed-9f3a2b";
+
+    #[test]
+    fn find_app_pid_returns_none_for_unknown_bundle() {
+        // Exact bundle-ID lookup must not match anything that is not running,
+        // and an empty bundle ID is never valid.
+        assert_eq!(find_app_pid(NOT_INSTALLED_BUNDLE), None);
+        assert_eq!(find_app_pid(""), None);
+    }
+
+    #[test]
+    fn place_app_rejects_unknown_preset_before_app_lookup() {
+        // Preset validation is pure and must fail fast, before any app,
+        // display, or Accessibility work happens.
+        let err = place_app_window_with_monitors(
+            &single_monitor(),
+            NOT_INSTALLED_BUNDLE,
+            "not-a-preset",
+            0,
+            false,
+        )
+        .unwrap_err();
+        assert!(matches!(err, AppError::Validation(_)), "got {err:?}");
+    }
+
+    #[test]
+    fn place_app_missing_app_without_launch_is_not_found() {
+        // launch=false must never spawn a process; an unresolvable exact
+        // bundle ID is reported as NotFound without touching Accessibility.
+        let err = place_app_window_with_monitors(
+            &single_monitor(),
+            NOT_INSTALLED_BUNDLE,
+            "left-half",
+            0,
+            false,
+        )
+        .unwrap_err();
+        assert!(matches!(err, AppError::NotFound(_)), "got {err:?}");
+    }
+
+    #[test]
+    fn place_app_falls_back_to_primary_when_display_disconnected() {
+        // An out-of-range display index must fall back to the primary display
+        // instead of erroring; with an unknown bundle the expected failure
+        // stays NotFound.
+        let err = place_app_window_with_monitors(
+            &single_monitor(),
+            NOT_INSTALLED_BUNDLE,
+            "left-half",
+            9,
+            false,
+        )
+        .unwrap_err();
+        assert!(matches!(err, AppError::NotFound(_)), "got {err:?}");
+    }
+
+    #[test]
+    fn place_app_without_connected_displays_is_platform_error() {
+        let err = place_app_window_with_monitors(&[], NOT_INSTALLED_BUNDLE, "left-half", 0, false)
+            .unwrap_err();
+        assert!(matches!(err, AppError::Platform(_)), "got {err:?}");
     }
 }

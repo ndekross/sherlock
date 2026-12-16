@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+vi.mock('../../lib/keyboard/hostPlatform', () => ({ getHostPlatform: () => 'macos' }));
 vi.mock('../../services/log/logService', () => ({
   logService: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
@@ -50,6 +51,10 @@ vi.mock('./layoutLifecycle', () => ({
   removeLayoutFromIndex: vi.fn(),
 }));
 vi.mock('./ManageView.svelte', () => ({ default: {} }));
+vi.mock('./AppLayoutView.svelte', () => ({ default: {} }));
+vi.mock('../../services/extension/viewManager.svelte', () => ({
+  viewManager: { navigateToView: vi.fn() },
+}));
 vi.mock('./SwitchWindowsView.svelte', () => ({ default: {} }));
 vi.mock('./RenameLayoutView.svelte', () => ({ default: {} }));
 
@@ -75,6 +80,16 @@ function makeContext(): ExtensionContext {
 
 describe('WindowManagementExtension', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('starts a fresh app layout after editing another layout', async () => {
+    await extension.initialize(makeContext());
+    windowManagementState.editingLayoutId = 'work';
+    expect(await extension.executeCommand('create-app-layout')).toEqual({
+      type: 'view',
+      viewPath: 'window-management/AppLayoutView',
+    });
+    expect(windowManagementState.editingLayoutId).toBeNull();
+  });
 
   describe('initialize', () => {
     it('resolves StorageService and loads state', async () => {

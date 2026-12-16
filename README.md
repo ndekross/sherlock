@@ -16,6 +16,12 @@ pnpm --dir asyar-launcher exec tauri build --bundles app &&
   open "$HOME/Applications/Sherlock.app"
 ```
 
+## App layouts on macOS
+
+Allow Sherlock in **System Settings → Privacy & Security → Accessibility** so it can move windows. Search for **Create App Layout**, name it (for example, `Coding`), and choose a position, display, and launch preference for each app. Try your editor on the left half and a browser on the right.
+
+Save, then search for `Coding` and press Return to apply it. In **Manage Window Layouts**, select the layout and press **⌘K** to edit it. Each layout targets one window per app. If an app can't be placed, Sherlock reports its name and continues with the others.
+
 ## Upstream Asyar documentation
 
 <div align="center">

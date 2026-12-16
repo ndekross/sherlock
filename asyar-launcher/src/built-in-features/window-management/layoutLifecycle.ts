@@ -1,6 +1,10 @@
 import { t } from '../../services/i18n';
-import { windowManagementState, type CustomLayout } from './state.svelte';
-import { windowManagementService } from '../../services/windowManagement/windowManagementService';
+import { windowManagementState, type CustomLayout, type AppPlacement } from './state.svelte';
+import { PRESET_IDS } from './presets';
+import {
+  placeApp,
+  windowManagementService,
+} from '../../services/windowManagement/windowManagementService';
 import { feedbackService } from '../../services/feedback/feedbackService.svelte';
 import { searchService } from '../../services/search/SearchService';
 import { commandService } from '../../services/extension/commandService.svelte';
@@ -8,11 +12,58 @@ import { shortcutService } from '../shortcuts/shortcutService';
 import { logService } from '../../services/log/logService';
 import type { IStorageService } from 'asyar-sdk/contracts';
 
+export async function saveAppLayout(
+  name: string,
+  apps: AppPlacement[],
+  id: string | null = null,
+): Promise<void> {
+  const unique = new Set(apps.map((a) => a.bundleId.toLowerCase()));
+  if (
+    !name.trim() ||
+    !apps.length ||
+    unique.size !== apps.length ||
+    apps.some(
+      (a) =>
+        !a.bundleId.trim() ||
+        !a.appName.trim() ||
+        !PRESET_IDS.includes(a.presetId) ||
+        !Number.isSafeInteger(a.display) ||
+        a.display < 0 ||
+        typeof a.launch !== 'boolean',
+    )
+  ) {
+    throw new Error('Invalid app layout');
+  }
+  const layout = await windowManagementState.saveApps(name.trim(), apps, id);
+  await syncLayoutToIndex(layout, windowManagementState.store ?? undefined);
+}
+
+async function applyApps(name: string, apps: AppPlacement[]) {
+  const failures: string[] = [];
+  for (const app of apps) {
+    try {
+      await placeApp(app.bundleId, app.presetId, app.display, app.launch);
+    } catch (error) {
+      logService.warn(`[WindowManagement] ${app.bundleId}: ${error}`);
+      failures.push(app.appName);
+    }
+  }
+  if (failures.length) {
+    await feedbackService.showHUD(
+      `${t('features.window_management.err_apply')}: ${failures.join(', ')}`,
+      { severity: 'warning' },
+    );
+  } else {
+    await feedbackService.showHUD(name);
+  }
+}
+
 export async function applyCustomLayout(
   layout: CustomLayout,
   store?: IStorageService,
 ): Promise<void> {
   try {
+    if (layout.apps) return await applyApps(layout.name, layout.apps);
     const current = await windowManagementService.getWindowBounds();
     if (store) {
       await windowManagementState.savePreviousBounds(current, store);

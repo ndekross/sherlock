@@ -3,11 +3,17 @@ import type { IStorageService } from 'asyar-sdk/contracts';
 import type { WindowBounds } from '../../lib/ipc/commands';
 import { useListSelection } from '../../lib/listSelection.svelte';
 
-export interface CustomLayout {
-  id: string;
-  name: string;
-  bounds: WindowBounds;
+export interface AppPlacement {
+  bundleId: string;
+  appName: string;
+  presetId: string;
+  display: number;
+  launch: boolean;
 }
+
+export type CustomLayout = { id: string; name: string } & (
+  { bounds: WindowBounds; apps?: never } | { apps: AppPlacement[]; bounds?: never }
+);
 
 const STORAGE_KEY_LAYOUTS = 'custom_layouts';
 const STORAGE_KEY_PREV_BOUNDS = 'previous_bounds';
@@ -17,6 +23,22 @@ export class WindowManagementState {
   previousBounds = $state<WindowBounds | null>(null);
   store = $state<IStorageService | null>(null);
   renamingLayoutId = $state<string | null>(null);
+  editingLayoutId = $state<string | null>(null);
+
+  async saveApps(name: string, apps: AppPlacement[], id: string | null): Promise<CustomLayout> {
+    if (!this.store || (id !== null && !this.customLayouts.some((l) => l.id === id && l.apps))) {
+      throw new Error('Layout unavailable');
+    }
+    const layout = { id: id ?? crypto.randomUUID(), name, apps: apps.map((app) => ({ ...app })) };
+    const next =
+      id === null
+        ? [...this.customLayouts, layout]
+        : this.customLayouts.map((l) => (l.id === id ? layout : l));
+    await this.store.set(STORAGE_KEY_LAYOUTS, JSON.stringify(next));
+    this.customLayouts = next;
+    this.selection.setIndex(next.indexOf(layout));
+    return layout;
+  }
 
   private selection = useListSelection({ items: () => this.customLayouts });
 

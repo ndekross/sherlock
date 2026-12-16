@@ -12,6 +12,9 @@ import { DISPLAY_COMMAND_IDS, PRESET_IDS } from './presets';
 import { applyCustomLayout, syncLayoutToIndex, removeLayoutFromIndex } from './layoutLifecycle';
 import { isAnyModalOpen } from '../../components/base/Modal.logic';
 import ManageView from './ManageView.svelte';
+import { getHostPlatform } from '../../lib/keyboard/hostPlatform';
+import { viewManager } from '../../services/extension/viewManager.svelte';
+import AppLayoutView from './AppLayoutView.svelte';
 import SwitchWindowsView from './SwitchWindowsView.svelte';
 import RenameLayoutView from './RenameLayoutView.svelte';
 import {
@@ -46,6 +49,19 @@ class WindowManagementExtension implements Extension {
     if (commandId === 'restore') {
       await this.restorePreviousBounds();
       return { type: 'no-view' };
+    }
+
+    if (commandId === 'create-app-layout') {
+      if (getHostPlatform() !== 'macos') {
+        await feedbackService.showHUD(t('features.window_management.ui.mac_only'), {
+          severity: 'warning',
+        });
+        return { type: 'no-view' };
+      }
+      windowManagementState.editingLayoutId = null;
+      const viewPath = 'window-management/AppLayoutView';
+      viewManager.navigateToView(viewPath, { searchable: false });
+      return { type: 'view', viewPath };
     }
 
     if (commandId === 'manage-layouts') {
@@ -186,12 +202,14 @@ class WindowManagementExtension implements Extension {
     return matched.map((layout) => ({
       id: `cmd_window-management_layout_${layout.id}`,
       title: layout.name,
-      subtitle: t('features.window_management.layout_subtitle', {
-        w: Math.round(layout.bounds.width),
-        h: Math.round(layout.bounds.height),
-        x: Math.round(layout.bounds.x),
-        y: Math.round(layout.bounds.y),
-      }),
+      subtitle: layout.apps
+        ? layout.apps.map((app) => app.appName).join(', ')
+        : t('features.window_management.layout_subtitle', {
+            w: Math.round(layout.bounds.width),
+            h: Math.round(layout.bounds.height),
+            x: Math.round(layout.bounds.x),
+            y: Math.round(layout.bounds.y),
+          }),
       score: 0.7,
       icon: 'asyar-extension://window-management/assets/manage-layouts.png',
       actionPayload: { layoutId: layout.id },
@@ -269,14 +287,8 @@ class WindowManagementExtension implements Extension {
     try {
       const bounds = await windowManagementService.getWindowBounds();
       const name = `${Math.round(bounds.width)}x${Math.round(bounds.height)}`;
-      await windowManagementState.addCustomLayout(name, bounds, this.store);
-      const created =
-        windowManagementState.customLayouts.find(
-          (l) => l.name === name && l.bounds.x === bounds.x && l.bounds.y === bounds.y,
-        ) ?? windowManagementState.customLayouts[windowManagementState.customLayouts.length - 1];
-      if (created) {
-        await syncLayoutToIndex(created, this.store);
-      }
+      const created = await windowManagementState.addCustomLayout(name, bounds, this.store);
+      await syncLayoutToIndex(created, this.store);
       await feedbackService.showHUD(`Saved "${name}"`);
     } catch (err: any) {
       await feedbackService.report({
@@ -319,4 +331,4 @@ registerBuiltinSearchProvider({
   execute: (id, payload) => extension.executeSearchResult(id, payload),
 });
 export default extension;
-export { ManageView, SwitchWindowsView, RenameLayoutView };
+export { AppLayoutView, ManageView, SwitchWindowsView, RenameLayoutView };

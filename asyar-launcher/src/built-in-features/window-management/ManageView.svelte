@@ -2,6 +2,8 @@
   import { onDestroy } from 'svelte';
   import { ListItem, EmptyState } from '../../components';
   import { windowManagementState } from './state.svelte';
+  import { getHostPlatform } from '../../lib/keyboard/hostPlatform';
+  import { viewManager } from '../../services/extension/viewManager.svelte';
   import { windowManagementService } from '../../services/windowManagement/windowManagementService';
   import { feedbackService } from '../../services/feedback/feedbackService.svelte';
   import { actionService } from '../../services/action/actionService.svelte';
@@ -102,6 +104,26 @@
     });
 
     const current = selectedLayout;
+    if (getHostPlatform() === 'macos') {
+      const registerEditor = (id: string | null) => {
+        actionService.registerAction({
+          id: id ? 'window-management:edit-app-layout' : 'window-management:create-app-layout',
+          title: id
+            ? t('features.window_management.ui.edit_apps')
+            : t('features.window_management.ui.create_apps'),
+          icon: id ? 'icon:pencil' : 'icon:plus',
+          extensionId: 'window-management',
+          category: 'window-management',
+          context: ActionContext.EXTENSION_VIEW,
+          execute: () => {
+            windowManagementState.editingLayoutId = id;
+            viewManager.navigateToView('window-management/AppLayoutView', { searchable: false });
+          },
+        });
+      };
+      registerEditor(null);
+      if (current?.apps) registerEditor(current.id);
+    }
     if (!current) {
       actionService.unregisterAction('window-management:apply-layout');
       actionService.unregisterAction('window-management:rename-layout');
@@ -149,6 +171,7 @@
     });
 
     return () => {
+      actionService.unregisterAction('window-management:edit-app-layout');
       actionService.unregisterAction('window-management:apply-layout');
       actionService.unregisterAction('window-management:rename-layout');
       actionService.unregisterAction('window-management:delete-layout');
@@ -156,6 +179,7 @@
   });
 
   onDestroy(() => {
+    actionService.unregisterAction('window-management:create-app-layout');
     windowManagementState.clearRename();
     actionService.unregisterAction('window-management:save-current-window');
     actionService.unregisterAction('window-management:apply-layout');
@@ -176,7 +200,9 @@
       {#each layouts as layout, index (layout.id)}
         <ListItem
           title={layout.name}
-          subtitle={`${Math.round(layout.bounds.width)}×${Math.round(layout.bounds.height)} at (${Math.round(layout.bounds.x)}, ${Math.round(layout.bounds.y)})`}
+          subtitle={layout.apps
+            ? layout.apps.map((app) => app.appName).join(', ')
+            : `${Math.round(layout.bounds.width)}×${Math.round(layout.bounds.height)} at (${Math.round(layout.bounds.x)}, ${Math.round(layout.bounds.y)})`}
           selected={selectedIndex === index}
           onclick={() => {
             windowManagementState.setIndex(index);
