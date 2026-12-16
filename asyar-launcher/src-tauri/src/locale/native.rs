@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn english_matches_the_previous_hardcoded_strings() {
         let en = ParsedLocale::parse("en-US").unwrap();
-        assert_eq!(native_text(&en, NativeText::TrayQuit), "Quit Asyar");
+        assert_eq!(native_text(&en, NativeText::TrayQuit), "Quit Sherlock");
         assert_eq!(
             native_text(&en, NativeText::TrayCheckUpdates),
             "Check for Updates"
@@ -162,7 +162,7 @@ mod tests {
         assert_eq!(native_text(&en, NativeText::StickyNoteTitle), "Sticky Note");
         assert_eq!(
             native_text(&en, NativeText::OnboardingTitle),
-            "Welcome to Asyar"
+            "Welcome to Sherlock"
         );
     }
 }
