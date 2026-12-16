@@ -239,6 +239,10 @@ pub fn migrate_directory(legacy_dir: &Path, target_dir: &Path) -> std::io::Resul
 /// This function is safe to call during setup: it catches and logs all errors,
 /// never panicking or aborting application boot.
 pub fn adopt_legacy_data(app: &tauri::AppHandle) {
+    // Only upstream Asyar owns its legacy directories and launch agent.
+    if app.config().identifier != "org.asyar" {
+        return;
+    }
     let path_resolver = app.path();
 
     // Check data directory, local data directory, config directory, cache directory.

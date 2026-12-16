@@ -1238,7 +1238,7 @@ describe('factory_reset built-in action', () => {
     const svc = freshService();
     const action = svc.getAllActions().find((a) => a.id === 'factory_reset');
     expect(action).toBeDefined();
-    expect(action?.label).toBe('Reset Asyar to Factory Default');
+    expect(action?.label).toBe('Reset Sherlock to Factory Default');
     expect(action?.category).toBe('Danger');
     expect(action?.context).toBe(ActionContext.CORE);
     expect(action?.confirm).toBe(true);

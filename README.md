@@ -1,3 +1,23 @@
+# Sherlock
+
+<img src="./asyar-launcher/src-tauri/icons/128x128@2x.png" width="112" alt="Sherlock’s briar pipe">
+
+Personal macOS fork of [Asyar](https://github.com/Xoshbin/asyar). Sherlock keeps its own settings and Keychain entries. Updates come from this checkout.
+
+For live edits, quit the installed launcher and run `pnpm --dir asyar-launcher tauri:dev:isolated`. This uses a separate Sherlock Dev profile.
+
+For daily use, quit Sherlock and rebuild from the repository root with your Xcode signing identity (`security find-identity -v -p codesigning`):
+
+```sh
+export APPLE_SIGNING_IDENTITY="Apple Development: Your Name (XXXXXXXXXX)"
+pnpm --dir asyar-launcher exec tauri build --bundles app &&
+  ditto asyar-launcher/src-tauri/target/release/bundle/macos/Sherlock.app "$HOME/Applications/Sherlock.app" &&
+  codesign --verify --deep --strict "$HOME/Applications/Sherlock.app" &&
+  open "$HOME/Applications/Sherlock.app"
+```
+
+## Upstream Asyar documentation
+
 <div align="center">
   <img src="./docs/images/app-icon.png" width="112" height="112" alt="Asyar app icon">
   <h1>Asyar</h1>

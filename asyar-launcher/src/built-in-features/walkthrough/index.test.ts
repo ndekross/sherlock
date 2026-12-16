@@ -69,7 +69,7 @@ describe('WalkthroughExtension commands and root search', () => {
     const results = await walkthroughExtension.searchRows('');
     expect(results).toHaveLength(1);
     expect(results[0].title).toBe('Beyond the basics');
-    expect(results[0].subtitle).toBe('2 of 5 tasks — learn what Asyar can really do');
+    expect(results[0].subtitle).toBe('2 of 5 tasks — learn what Sherlock can really do');
   });
 
   it('search("something") returns empty array', async () => {

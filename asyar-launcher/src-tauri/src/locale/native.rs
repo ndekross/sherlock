@@ -49,11 +49,11 @@ impl NativeLang {
 pub fn native_text(locale: &ParsedLocale, key: NativeText) -> &'static str {
     let lang = NativeLang::from_locale(locale);
     match (key, lang) {
-        (NativeText::TrayQuit, NativeLang::En) => "Quit Asyar",
-        (NativeText::TrayQuit, NativeLang::PtBr) => "Sair do Asyar",
-        (NativeText::TrayQuit, NativeLang::ZhHans) => "退出 Asyar",
-        (NativeText::TrayQuit, NativeLang::ZhHant) => "結束 Asyar",
-        (NativeText::TrayQuit, NativeLang::Fr) => "Quitter Asyar",
+        (NativeText::TrayQuit, NativeLang::En) => "Quit Sherlock",
+        (NativeText::TrayQuit, NativeLang::PtBr) => "Sair do Sherlock",
+        (NativeText::TrayQuit, NativeLang::ZhHans) => "退出 Sherlock",
+        (NativeText::TrayQuit, NativeLang::ZhHant) => "結束 Sherlock",
+        (NativeText::TrayQuit, NativeLang::Fr) => "Quitter Sherlock",
 
         (NativeText::TrayCheckUpdates, NativeLang::En) => "Check for Updates",
         (NativeText::TrayCheckUpdates, NativeLang::PtBr) => "Verificar atualizações",
@@ -67,11 +67,11 @@ pub fn native_text(locale: &ParsedLocale, key: NativeText) -> &'static str {
         (NativeText::TraySettings, NativeLang::ZhHant) => "設定",
         (NativeText::TraySettings, NativeLang::Fr) => "Réglages",
 
-        (NativeText::SettingsWindowTitle, NativeLang::En) => "Asyar Settings",
-        (NativeText::SettingsWindowTitle, NativeLang::PtBr) => "Configurações do Asyar",
-        (NativeText::SettingsWindowTitle, NativeLang::ZhHans) => "Asyar 设置",
-        (NativeText::SettingsWindowTitle, NativeLang::ZhHant) => "Asyar 設定",
-        (NativeText::SettingsWindowTitle, NativeLang::Fr) => "Réglages Asyar",
+        (NativeText::SettingsWindowTitle, NativeLang::En) => "Sherlock Settings",
+        (NativeText::SettingsWindowTitle, NativeLang::PtBr) => "Configurações do Sherlock",
+        (NativeText::SettingsWindowTitle, NativeLang::ZhHans) => "Sherlock 设置",
+        (NativeText::SettingsWindowTitle, NativeLang::ZhHant) => "Sherlock 設定",
+        (NativeText::SettingsWindowTitle, NativeLang::Fr) => "Réglages Sherlock",
 
         (NativeText::StickyNoteTitle, NativeLang::En) => "Sticky Note",
         (NativeText::StickyNoteTitle, NativeLang::PtBr) => "Nota adesiva",
@@ -79,11 +79,11 @@ pub fn native_text(locale: &ParsedLocale, key: NativeText) -> &'static str {
         (NativeText::StickyNoteTitle, NativeLang::ZhHant) => "便利貼",
         (NativeText::StickyNoteTitle, NativeLang::Fr) => "Pense-bête",
 
-        (NativeText::OnboardingTitle, NativeLang::En) => "Welcome to Asyar",
-        (NativeText::OnboardingTitle, NativeLang::PtBr) => "Boas-vindas ao Asyar",
-        (NativeText::OnboardingTitle, NativeLang::ZhHans) => "欢迎使用 Asyar",
-        (NativeText::OnboardingTitle, NativeLang::ZhHant) => "歡迎使用 Asyar",
-        (NativeText::OnboardingTitle, NativeLang::Fr) => "Bienvenue dans Asyar",
+        (NativeText::OnboardingTitle, NativeLang::En) => "Welcome to Sherlock",
+        (NativeText::OnboardingTitle, NativeLang::PtBr) => "Boas-vindas ao Sherlock",
+        (NativeText::OnboardingTitle, NativeLang::ZhHans) => "欢迎使用 Sherlock",
+        (NativeText::OnboardingTitle, NativeLang::ZhHant) => "歡迎使用 Sherlock",
+        (NativeText::OnboardingTitle, NativeLang::Fr) => "Bienvenue dans Sherlock",
     }
 }
 
@@ -151,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn english_matches_the_previous_hardcoded_strings() {
+    fn english_uses_sherlock_branding() {
         let en = ParsedLocale::parse("en-US").unwrap();
         assert_eq!(native_text(&en, NativeText::TrayQuit), "Quit Sherlock");
         assert_eq!(

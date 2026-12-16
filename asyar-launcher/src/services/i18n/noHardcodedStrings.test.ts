@@ -47,6 +47,7 @@ function findFiles(dir: string, extensions: string[]): string[] {
 // Brand names, technologies, keyboard key names, and technical identifiers allowed in templates
 const ALLOWED_LITERALS = new Set([
   'asyar',
+  'sherlock',
   'github',
   'google',
   'openai',

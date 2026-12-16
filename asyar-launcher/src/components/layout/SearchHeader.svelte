@@ -304,7 +304,7 @@
   >
     <!-- The leading slot sits in the row-icon column, so the query starts on
          the same x as every row title below it. Inside a view the back button
-         takes the slot; at the root it shows the Asyar mark. -->
+         takes the slot; at the root it shows the Sherlock mark. -->
     <span class="leading-slot">
       {#if showBack}
         <button
@@ -318,15 +318,10 @@
           <KeyboardHint keys="←" />
         </button>
       {:else}
-        <svg class="asyar-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 3.5 5.4 18.8h13.2L12 3.5Z" fill="currentColor" opacity="0.28" />
+        <svg class="sherlock-mark" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
           <path
-            d="M12 3.5 5.4 18.8M12 3.5l6.6 15.3"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
+            d="M10 14C15 9 3 9 10 1c-1 6 9 7 0 13ZM2 16h16l-1 6c8-2 7-11 17-11v4c-7 0-7 11-18 12-3 8-12 6-13-1Z"
           />
-          <ellipse cx="12" cy="18.8" rx="6.6" ry="2" fill="currentColor" />
         </svg>
       {/if}
     </span>
@@ -548,7 +543,7 @@
     justify-content: center;
     color: var(--text-secondary);
   }
-  .asyar-mark {
+  .sherlock-mark {
     width: 100%;
     height: 100%;
   }

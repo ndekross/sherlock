@@ -9,7 +9,7 @@ use tauri::{AppHandle, State};
 /// register the same scheme, or the OS can deliver an OAuth or extension
 /// deep link to the wrong flavor.
 pub fn deep_link_scheme(app: &AppHandle) -> &'static str {
-    if app.config().identifier == "org.asyar.dev" {
+    if app.config().identifier == "com.ndekross.sherlock.dev" {
         "asyar-dev"
     } else {
         "asyar"

@@ -29,7 +29,7 @@ const sdkWatch = spawn('pnpm', ['run', 'watch'], {
 });
 
 // --config merges tauri.dev.conf.json (JSON Merge Patch) over tauri.conf.json,
-// giving the dev build its own identifier (org.asyar.dev) so it gets a fully
+// giving the dev build its own identifier (com.ndekross.sherlock.dev) so it gets a fully
 // separate app data dir from the installed production app — extensions,
 // snippets, search index, caches, and login/auth are all isolated. The only
 // thing shared by default is which backend they talk to (both point at

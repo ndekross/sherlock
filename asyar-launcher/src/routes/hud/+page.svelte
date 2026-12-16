@@ -100,7 +100,7 @@
 </script>
 
 <svelte:head>
-  <title>Asyar HUD</title>
+  <title>Sherlock HUD</title>
 </svelte:head>
 
 <div class="hud-root" style:--max-width={maxWidth + 'px'} style:--max-height={maxHeight + 'px'}>

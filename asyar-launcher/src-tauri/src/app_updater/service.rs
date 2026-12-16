@@ -19,7 +19,7 @@ pub async fn check_and_maybe_download(
 ) -> Result<Option<String>, String> {
     // Never self-update in dev builds: tauri-plugin-updater treats `target/debug/asyar`
     // as a `.app` bundle, clobbering `target/debug/` and breaking macOS TCC/Accessibility.
-    if cfg!(debug_assertions) {
+    if cfg!(debug_assertions) || app.config().product_name.as_deref() == Some("Sherlock") {
         info!("app_updater: skipping update check in dev build");
         crate::event_bridge::bridge_emit(app, "asyar:app-update:idle", ());
         return Ok(None);
@@ -151,7 +151,7 @@ pub async fn check_and_maybe_download(
 /// it means a previous run downloaded an update; re-check and apply it now.
 pub async fn apply_on_start(app: &AppHandle) {
     // Never apply updates in dev builds; see `check_and_maybe_download`.
-    if cfg!(debug_assertions) {
+    if cfg!(debug_assertions) || app.config().product_name.as_deref() == Some("Sherlock") {
         return;
     }
 

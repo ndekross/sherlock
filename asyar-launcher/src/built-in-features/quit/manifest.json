@@ -1,19 +1,19 @@
 {
   "id": "quit",
-  "name": "Asyar",
+  "name": "Sherlock",
   "icon": "assets/icon.png",
   "version": "1.0.0",
   "lifecycle": {
     "disableable": true
   },
-  "description": "Quit the Asyar application",
+  "description": "Quit the Sherlock application",
   "type": "extension",
   "searchable": true,
   "commands": [
     {
       "id": "quit-asyar",
-      "name": "Quit Asyar",
-      "description": "Quit the Asyar application",
+      "name": "Quit Sherlock",
+      "description": "Quit the Sherlock application",
       "mode": "background"
     }
   ]

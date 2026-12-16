@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="briar" x2=".25" y2="1">
+      <stop stop-color="#ffbf69"/>
+      <stop offset=".46" stop-color="#d97635"/>
+      <stop offset="1" stop-color="#8e341c"/>
+    </linearGradient>
+    <linearGradient id="brass" x2="0" y2="1">
+      <stop stop-color="#fff3be"/>
+      <stop offset=".55" stop-color="#ffcf72"/>
+      <stop offset="1" stop-color="#ce8538"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="188" fill="#093e36"/>
+  <path fill="#fff2d0" d="M351 419c65-82-145-90-37-203-28 90 162 110 37 203Z"/>
+  <path fill="#99c8ac" d="M412 364c14-51-85-73-4-143-25 56 69 76 4 143Z"/>
+  <path fill="#052820" d="M210 504h296l-9 101c120-23 135-175 273-175l34 48c-128 9-124 192-325 244-77 110-232 61-248-60Z"/>
+  <path fill="#ffedc4" d="M492 573c119-25 123-187 279-190l27-4 13 53-31 4c-126 10-119 185-286 227Z"/>
+  <path fill="#e6aa59" d="M602 552c74-73 87-144 203-146l6 26-31 4c-126 10-119 185-286 227l-1-29Z"/>
+  <path fill="url(#briar)" d="M208 483h298l-10 90q20-4 43-16l38 72q-42 30-99 53c-59 116-228 87-246-41Z"/>
+  <path fill="#ffb75d" d="M254 510h37l11 125q4 41 35 74-59-18-66-78Z"/>
+  <path fill="url(#brass)" d="M519 562l43-24 45 79-44 27Z"/>
+  <path fill="url(#brass)" d="M206 477h302v22c0 51-302 51-302 0Z"/>
+  <ellipse cx="357" cy="477" rx="151" ry="36" fill="#ffe5a1"/>
+  <ellipse cx="357" cy="475" rx="119" ry="19" fill="#502717"/>
+</svg>

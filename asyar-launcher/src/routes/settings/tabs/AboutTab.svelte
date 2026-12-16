@@ -102,7 +102,7 @@
         : updateStatus === 'downloading'
           ? `Downloading and installing update ${updateVersion}...`
           : updateStatus === 'installed'
-            ? `Update ${updateVersion} installed. Restart Asyar to apply.`
+            ? `Update ${updateVersion} installed. Restart Sherlock to apply.`
             : updateStatus === 'up-to-date'
               ? "You're running the latest version."
               : updateStatus === 'error'
@@ -119,8 +119,8 @@
   <div id="about-updates" class="anchor-group">
     <SettingsCard>
       <div class="app-header">
-        <img src={logoUrl} alt="Asyar" class="app-logo" />
-        <div class="app-name">Asyar</div>
+        <img src={logoUrl} alt="Sherlock" class="app-logo" />
+        <div class="app-name">Sherlock</div>
         <div class="app-version">Version {appVersion}</div>
       </div>
 
@@ -214,9 +214,7 @@
       >
         {#snippet children()}
           <div class="links-row">
-            <Button onclick={() => openUrl('https://github.com/Xoshbin/asyar-launcher')}>
-              GitHub
-            </Button>
+            <Button onclick={() => openUrl('https://github.com/ndekross/sherlock')}>GitHub</Button>
             <Button onclick={() => openUrl('https://discord.gg/vvYRXrs7Xa')}>Discord</Button>
             <Button onclick={() => openUrl('https://asyar.org/privacy')}
               >{t('settings.about.privacy_policy')}</Button

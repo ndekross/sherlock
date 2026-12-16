@@ -106,7 +106,7 @@ try {
   // Local benchmark builds use the isolated dev bundle ID and keychain entry,
   // but retain release optimizations and skip updater artifacts/signing.
   const buildCommand = isLocalBuild
-    ? 'ASYAR_KEYCHAIN_SERVICE=org.asyar.dev pnpm tauri build --config src-tauri/tauri.dev.conf.json --config \'{"bundle":{"createUpdaterArtifacts":false}}\''
+    ? 'ASYAR_KEYCHAIN_SERVICE=com.ndekross.sherlock.dev pnpm tauri build --config src-tauri/tauri.dev.conf.json --config \'{"bundle":{"createUpdaterArtifacts":false}}\''
     : 'pnpm tauri build';
   run(buildCommand, launcherDir);
   console.log('\n✓ Build complete');

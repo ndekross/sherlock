@@ -23,12 +23,10 @@ use zeroize::Zeroizing;
 /// rotation can use a separate identifier without colliding with the
 /// current one.
 ///
-/// NOTE: This deliberately remains `"org.asyar.app"` even after the app's
-/// bundle identifier was updated to `"org.asyar"` to resolve macOS folder
-/// bundle classification (issue #870). Changing this would orphan existing
-/// users' master keys and sync seeds, rendering at-rest encrypted data unreadable.
+/// Keep the macOS fork separate from existing Asyar encryption keys.
 pub const KEYCHAIN_SERVICE: &str = match option_env!("ASYAR_KEYCHAIN_SERVICE") {
     Some(service) => service,
+    None if cfg!(target_os = "macos") => "com.ndekross.sherlock",
     None => "org.asyar.app",
 };
 pub const KEYCHAIN_ACCOUNT: &str = "data-encryption-v1";
@@ -522,7 +520,7 @@ impl KeystoreState {
 
 /// Decide which keystore to use on the current platform.
 ///
-/// In isolated debug/dev builds (`org.asyar.dev`, unless `ASYAR_KEYCHAIN_SERVICE`
+/// In isolated debug/dev builds (`com.ndekross.sherlock.dev`, unless `ASYAR_KEYCHAIN_SERVICE`
 /// is explicitly set), use the file-backed keystore inside `app_data_dir` so
 /// unsigned dev rebuilds never trigger OS keychain password prompts while
 /// staying isolated from the release `org.asyar` directory.
@@ -533,7 +531,7 @@ impl KeystoreState {
 /// `NoStorageAccess` / `PlatformFailure`.
 pub fn select_keystore(app_data_dir: &Path) -> Box<dyn KeyStore> {
     let is_isolated_dev_dir =
-        app_data_dir.file_name().and_then(|n| n.to_str()) == Some("org.asyar.dev");
+        app_data_dir.file_name().and_then(|n| n.to_str()) == Some("com.ndekross.sherlock.dev");
     if cfg!(debug_assertions)
         && is_isolated_dev_dir
         && option_env!("ASYAR_KEYCHAIN_SERVICE").is_none()
@@ -676,6 +674,7 @@ mod tests {
     #[test]
     #[ignore = "interacts with the user's real OS keychain; run manually with --ignored"]
     fn os_keystore_round_trips_via_real_keychain() {
+        assert_ne!(KEYCHAIN_SERVICE, "com.ndekross.sherlock");
         assert_ne!(
             KEYCHAIN_SERVICE, "org.asyar.app",
             "Refusing to run OS keychain test against production service 'org.asyar.app'. \
@@ -861,6 +860,7 @@ mod tests {
     #[test]
     #[ignore = "interacts with the user's real OS keychain; run manually with --ignored"]
     fn os_keystore_slot_round_trip() {
+        assert_ne!(KEYCHAIN_SERVICE, "com.ndekross.sherlock");
         assert_ne!(
             KEYCHAIN_SERVICE, "org.asyar.app",
             "Refusing to run OS keychain test against production service 'org.asyar.app'. \
@@ -880,6 +880,7 @@ mod tests {
     #[test]
     #[ignore = "interacts with the user's real OS keychain; run manually with --ignored"]
     fn os_keystore_sync_seed_slot_round_trip() {
+        assert_ne!(KEYCHAIN_SERVICE, "com.ndekross.sherlock");
         assert_ne!(
             KEYCHAIN_SERVICE, "org.asyar.app",
             "Refusing to run OS keychain test against production service 'org.asyar.app'. \
@@ -937,6 +938,7 @@ mod tests {
     #[test]
     #[ignore = "interacts with the user's real OS keychain; run manually with --ignored"]
     fn os_keystore_persist_write() {
+        assert_ne!(KEYCHAIN_SERVICE, "com.ndekross.sherlock");
         assert_ne!(
             KEYCHAIN_SERVICE, "org.asyar.app",
             "Refusing to run OS keychain test against production service 'org.asyar.app'. \
@@ -960,6 +962,7 @@ mod tests {
     #[test]
     #[ignore = "interacts with the user's real OS keychain; run manually with --ignored"]
     fn os_keystore_persist_read() {
+        assert_ne!(KEYCHAIN_SERVICE, "com.ndekross.sherlock");
         assert_ne!(
             KEYCHAIN_SERVICE, "org.asyar.app",
             "Refusing to run OS keychain test against production service 'org.asyar.app'. \
@@ -989,6 +992,7 @@ mod tests {
     #[test]
     #[ignore = "interacts with the user's real OS keychain; run manually with --ignored"]
     fn select_keystore_matches_expected_backend() {
+        assert_ne!(KEYCHAIN_SERVICE, "com.ndekross.sherlock");
         assert_ne!(
             KEYCHAIN_SERVICE, "org.asyar.app",
             "Refusing to run OS keychain test against production service 'org.asyar.app'. \
@@ -1023,11 +1027,11 @@ mod tests {
             return;
         }
         let dir = tempfile::tempdir().unwrap();
-        let isolated = dir.path().join("org.asyar.dev");
+        let isolated = dir.path().join("com.ndekross.sherlock.dev");
         let store = select_keystore(&isolated);
         assert!(
             !store.is_os_backed(),
-            "isolated dev dir (org.asyar.dev) must use FileKeyStore to avoid OS keychain prompts"
+            "isolated dev dir (com.ndekross.sherlock.dev) must use FileKeyStore to avoid OS keychain prompts"
         );
 
         #[cfg(any(target_os = "macos", target_os = "windows"))]
