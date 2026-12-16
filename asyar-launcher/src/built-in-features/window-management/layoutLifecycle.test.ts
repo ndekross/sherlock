@@ -8,6 +8,7 @@ const mockUnregisterCommand = vi.hoisted(() => vi.fn());
 const mockShortcutUnregister = vi.hoisted(() => vi.fn());
 const mockGetWindowBounds = vi.hoisted(() => vi.fn());
 const mockSetWindowBounds = vi.hoisted(() => vi.fn());
+const placeApp = vi.hoisted(() => vi.fn());
 const mockShowHUD = vi.hoisted(() => vi.fn());
 const mockReport = vi.hoisted(() => vi.fn());
 
@@ -35,6 +36,7 @@ vi.mock('../../services/windowManagement/windowManagementService', () => ({
   windowManagementService: {
     getWindowBounds: mockGetWindowBounds,
     setWindowBounds: mockSetWindowBounds,
+    placeApp,
   },
 }));
 
@@ -55,6 +57,7 @@ import {
   removeLayoutFromIndex,
   deleteLayout,
   renameLayout,
+  saveAppLayout,
 } from './layoutLifecycle';
 import { windowManagementState } from './state.svelte';
 import type { IStorageService } from 'asyar-sdk/contracts';
@@ -79,6 +82,55 @@ describe('layoutLifecycle', () => {
     name: 'Work Layout',
     bounds: { x: 50, y: 50, width: 1200, height: 800 },
   };
+
+  const editor = {
+    bundleId: 'com.test.editor',
+    appName: 'Editor',
+    presetId: 'left-half',
+    display: 0,
+    launch: true,
+  };
+  it('persists edited placements under the same searchable command and continues after a missing app', async () => {
+    const store = makeStore();
+    windowManagementState.setStore(store);
+    windowManagementState.customLayouts = [];
+    await saveAppLayout(' Code ', [editor], null);
+    const id = windowManagementState.customLayouts[0].id;
+    const browser = {
+      ...editor,
+      bundleId: 'com.test.browser',
+      appName: 'Browser',
+      presetId: 'right-half',
+      display: 1,
+      launch: false,
+    };
+    await saveAppLayout('Code', [editor, browser], id);
+    expect(windowManagementState.customLayouts).toEqual([
+      { id, name: 'Code', apps: [editor, browser] },
+    ]);
+    expect(store.set).toHaveBeenLastCalledWith(
+      'custom_layouts',
+      JSON.stringify(windowManagementState.customLayouts),
+    );
+    placeApp.mockRejectedValueOnce(new Error('missing'));
+    await mockRegisterCommand.mock.calls.at(-1)![1].execute();
+    expect(placeApp).toHaveBeenCalledWith(browser.bundleId, browser.presetId, 1, false);
+    expect(mockGetWindowBounds).not.toHaveBeenCalled();
+    expect(mockShowHUD).toHaveBeenCalledWith(expect.stringContaining('Editor'), {
+      severity: 'warning',
+    });
+  });
+
+  it('rejects duplicate applications and does not publish failed writes', async () => {
+    const store = makeStore();
+    windowManagementState.setStore(store);
+    windowManagementState.customLayouts = [];
+    await expect(saveAppLayout('Code', [editor, editor], null)).rejects.toThrow();
+    vi.mocked(store.set).mockRejectedValueOnce(new Error('disk full'));
+    await expect(saveAppLayout('Code', [editor], null)).rejects.toThrow('disk full');
+    expect(windowManagementState.customLayouts).toEqual([]);
+    expect(mockRegisterCommand).not.toHaveBeenCalled();
+  });
 
   it('syncLayoutToIndex indexes item and registers command', async () => {
     await syncLayoutToIndex(testLayout);
