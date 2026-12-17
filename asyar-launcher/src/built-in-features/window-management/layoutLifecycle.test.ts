@@ -9,6 +9,7 @@ const mockShortcutUnregister = vi.hoisted(() => vi.fn());
 const mockGetWindowBounds = vi.hoisted(() => vi.fn());
 const mockSetWindowBounds = vi.hoisted(() => vi.fn());
 const placeApp = vi.hoisted(() => vi.fn());
+const restoreDesktop = vi.hoisted(() => vi.fn());
 const mockShowHUD = vi.hoisted(() => vi.fn());
 const mockReport = vi.hoisted(() => vi.fn());
 
@@ -34,6 +35,7 @@ vi.mock('../shortcuts/shortcutService', () => ({
 
 vi.mock('../../services/windowManagement/windowManagementService', () => ({
   placeApp,
+  restoreDesktop,
   windowManagementService: {
     getWindowBounds: mockGetWindowBounds,
     setWindowBounds: mockSetWindowBounds,
@@ -58,6 +60,7 @@ import {
   deleteLayout,
   renameLayout,
   saveAppLayout,
+  saveDesktop,
 } from './layoutLifecycle';
 import { windowManagementState } from './state.svelte';
 import type { IStorageService } from 'asyar-sdk/contracts';
@@ -90,6 +93,27 @@ describe('layoutLifecycle', () => {
     display: 0,
     launch: true,
   };
+  it('round trips two arbitrary frames of one app without touching the launcher', async () => {
+    const store = makeStore();
+    windowManagementState.setStore(store);
+    windowManagementState.customLayouts = [];
+    const windows = [-1470, 137].map((x, i) => ({
+      id: `macos:34:${i}`,
+      bundleId: editor.bundleId,
+      appName: editor.appName,
+      bounds: { x, y: 71, width: 963, height: 741 },
+    }));
+    await saveDesktop('  Research  ', windows);
+    const [layout] = JSON.parse(vi.mocked(store.set).mock.calls[0][1] as string);
+    expect(layout).toMatchObject({ name: 'Research', windows });
+    restoreDesktop.mockResolvedValue(['Editor']);
+    await applyCustomLayout(layout);
+    expect(restoreDesktop).toHaveBeenCalledWith(windows);
+    expect(mockShowHUD).toHaveBeenCalledWith(expect.stringContaining('Editor'), {
+      severity: 'warning',
+    });
+    expect(mockGetWindowBounds).not.toHaveBeenCalled();
+  });
   it('persists edited placements under the same searchable command and continues after a missing app', async () => {
     const store = makeStore();
     windowManagementState.setStore(store);
