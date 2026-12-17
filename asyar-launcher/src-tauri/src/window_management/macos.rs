@@ -1045,6 +1045,11 @@ mod tests {
             },
         };
         let saved = [frame("a"), frame("b")];
+        let report = restore_frames(&saved, &saved[..1]);
+        assert_eq!(report.skipped, ["Editor"]);
+        assert!(report.failed.is_empty());
+        assert_eq!(restore_frames(&saved, &[]).skipped, ["Editor"]);
+        assert!(restore_frames(&saved, &saved).skipped.is_empty());
         let live = [frame("b"), frame("c")];
         assert_eq!(find_frame(&saved[1], &saved, &live).unwrap().id, "b");
         assert!(find_frame(&saved[0], &saved, &live[..1]).is_none());

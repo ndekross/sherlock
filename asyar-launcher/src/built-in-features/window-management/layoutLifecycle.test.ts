@@ -106,13 +106,20 @@ describe('layoutLifecycle', () => {
     await saveDesktop('  Research  ', windows);
     const [layout] = JSON.parse(vi.mocked(store.set).mock.calls[0][1] as string);
     expect(layout).toMatchObject({ name: 'Research', windows });
-    restoreDesktop.mockResolvedValue(['Editor']);
+    restoreDesktop.mockResolvedValue({ failed: ['Editor'], skipped: [] });
     await applyCustomLayout(layout);
     expect(restoreDesktop).toHaveBeenCalledWith(windows);
     expect(mockShowHUD).toHaveBeenCalledWith(expect.stringContaining('Editor'), {
       severity: 'warning',
     });
     expect(mockGetWindowBounds).not.toHaveBeenCalled();
+  });
+  it('reports a closed app as skipped without warning or launching it', async () => {
+    restoreDesktop.mockResolvedValue({ failed: [], skipped: ['Protocols Preview'] });
+    await applyCustomLayout({ id: 'work', name: 'Work', windows: [] });
+    expect(mockShowHUD).toHaveBeenCalledWith('Work · Skipped: Protocols Preview');
+    expect(mockReport).not.toHaveBeenCalled();
+    expect(placeApp).not.toHaveBeenCalled();
   });
   it('persists edited placements under the same searchable command and continues after a missing app', async () => {
     const store = makeStore();
