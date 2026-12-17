@@ -461,7 +461,7 @@ fn enumerate_windows(
                     }
                     let coord = |key| {
                         bdict
-                            .find(&CFString::new(key))
+                            .find(CFString::new(key))
                             .and_then(|v| v.downcast::<CFNumber>())
                             .and_then(|n| n.to_f64())
                     };
