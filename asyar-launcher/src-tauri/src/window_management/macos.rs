@@ -1042,6 +1042,51 @@ pub fn place_app_window_with_monitors(
 #[cfg(test)]
 mod tests {
     #[test]
+    fn snapshot_launches_missing_apps_once_then_matches_new_window_ids() {
+        let frame: DesktopWindow = serde_json::from_str(r#"{"id":"macos:1:1","appName":"Editor","bundleId":"org.editor","bounds":{"x":0,"y":0,"width":800,"height":600}}"#).unwrap();
+        let live = DesktopWindow {
+            id: "macos:2:2".into(),
+            ..frame.clone()
+        };
+        let mut launches = 0;
+        let mut reads = 0;
+        let report = restore_with_launch(
+            std::slice::from_ref(&frame),
+            vec![],
+            |_| {
+                launches += 1;
+                Ok(())
+            },
+            || {
+                reads += 1;
+                Ok(if reads == 1 {
+                    vec![]
+                } else {
+                    vec![live.clone()]
+                })
+            },
+        )
+        .unwrap();
+        assert_eq!(launches, 1);
+        assert_eq!(reads, 2);
+        assert!(report.skipped.is_empty() && report.failed.is_empty());
+        let report = restore_with_launch(
+            &[frame.clone(), live.clone()],
+            vec![],
+            |_| {
+                launches += 1;
+                Err(AppError::NotFound("missing".into()))
+            },
+            || panic!(),
+        )
+        .unwrap();
+        assert_eq!(launches, 2);
+        assert_eq!(report.failed, ["Editor"]);
+        assert!(report.skipped.is_empty());
+        restore_with_launch(&[frame], vec![live], |_| panic!(), || panic!()).unwrap();
+    }
+
+    #[test]
     fn snapshot_matches_exact_windows_or_unambiguous_reopens_only() {
         use super::{find_frame, DesktopWindow, WindowBounds};
         let frame = |id: &str| DesktopWindow {
