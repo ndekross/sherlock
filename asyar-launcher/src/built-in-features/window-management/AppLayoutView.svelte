@@ -273,9 +273,11 @@
       </div>
     {/each}
 
-    <Button class="add-app" disabled={runningApps.length === 0} onclick={addRow}>
-      {t('features.window_management.ui.app_layout_add_app')}
-    </Button>
+    <div class="add-app-slot">
+      <Button disabled={runningApps.length === 0} onclick={addRow}>
+        {t('features.window_management.ui.app_layout_add_app')}
+      </Button>
+    </div>
 
     {#if sourcesLoaded && runningApps.length === 0}
       <p class="rows-hint">{t('features.window_management.ui.app_layout_no_running_apps')}</p>
@@ -359,7 +361,7 @@
     border: 0;
   }
 
-  .add-app {
+  .add-app-slot {
     align-self: flex-start;
   }
 </style>
