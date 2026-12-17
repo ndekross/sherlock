@@ -14,6 +14,7 @@ pub struct WindowBounds {
 pub struct DesktopWindow {
     pub id: String,
     pub bundle_id: String,
+    pub app_path: Option<String>,
     pub app_name: String,
     pub bounds: WindowBounds,
 }

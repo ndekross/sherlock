@@ -114,7 +114,7 @@ describe('layoutLifecycle', () => {
     });
     expect(mockGetWindowBounds).not.toHaveBeenCalled();
   });
-  it('reports a closed app as skipped without warning or launching it', async () => {
+  it('reports ambiguous windows separately from launch failures', async () => {
     restoreDesktop.mockResolvedValue({ failed: [], skipped: ['Protocols Preview'] });
     await applyCustomLayout({ id: 'work', name: 'Work', windows: [] });
     expect(mockShowHUD).toHaveBeenCalledWith('Work · Skipped: Protocols Preview');

@@ -424,6 +424,7 @@ pub async fn window_capture_desktop(
 
 #[tauri::command]
 pub async fn window_restore_desktop(
+    app: tauri::AppHandle,
     permissions: tauri::State<'_, ExtensionPermissionRegistry>,
     extension_id: Option<String>,
     windows: Vec<DesktopWindow>,
@@ -431,13 +432,18 @@ pub async fn window_restore_desktop(
     permissions.check(&extension_id, "window:manage")?;
     #[cfg(target_os = "macos")]
     return tauri::async_runtime::spawn_blocking(move || {
-        crate::window_management::macos::restore_desktop(windows)
+        use tauri::Manager;
+        let root = app
+            .path()
+            .app_data_dir()
+            .map_err(|e| AppError::Platform(e.to_string()))?;
+        crate::window_management::macos::restore_desktop(windows, &root.join("layout-launchers"))
     })
     .await
     .map_err(|e| AppError::Platform(e.to_string()))?;
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = windows;
+        let _ = (app, windows);
         Err(AppError::Platform("Desktop restore requires macOS".into()))
     }
 }

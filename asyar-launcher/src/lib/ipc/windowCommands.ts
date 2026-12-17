@@ -172,6 +172,7 @@ export interface WindowBounds {
 }
 
 export interface DesktopWindow {
+  appPath?: string | null;
   id: string;
   bundleId: string;
   appName: string;

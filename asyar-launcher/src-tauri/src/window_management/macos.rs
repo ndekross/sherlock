@@ -485,6 +485,7 @@ fn enumerate_windows(
 
             let mut app_name = String::new();
             let mut app_bundle_id = None;
+            let mut app_path = None;
             let mut app_icon = None;
 
             if !running_app.is_null() {
@@ -514,6 +515,7 @@ fn enumerate_windows(
                             app_icon =
                                 crate::application::service::extract_app_icon(&path_str, cache_dir);
                         }
+                        app_path = Some(path_str);
                     }
                 }
             }
@@ -531,6 +533,7 @@ fn enumerate_windows(
                     out.push(DesktopWindow {
                         id: format!("macos:{pid}:{wid}"),
                         bundle_id,
+                        app_path,
                         app_name,
                         bounds,
                     });
@@ -582,23 +585,23 @@ fn enumerate_windows(
     }
 }
 
+fn matches_app(saved: &DesktopWindow, current: &DesktopWindow) -> bool {
+    saved.bundle_id == current.bundle_id
+        && (saved.app_path.is_none() || saved.app_path == current.app_path)
+}
+
 fn find_frame<'a>(
     saved: &DesktopWindow,
     all: &[DesktopWindow],
     live: &'a [DesktopWindow],
 ) -> Option<&'a DesktopWindow> {
-    let mut candidates = live.iter().filter(|w| w.bundle_id == saved.bundle_id);
+    let mut candidates = live.iter().filter(|w| matches_app(saved, w));
     if let Some(exact) = candidates.clone().find(|w| w.id == saved.id) {
         return Some(exact);
     }
     // After an app restart, never guess between multiple documents.
     let only = candidates.next()?;
-    (candidates.next().is_none()
-        && all
-            .iter()
-            .filter(|w| w.bundle_id == saved.bundle_id)
-            .count()
-            == 1)
+    (candidates.next().is_none() && all.iter().filter(|w| matches_app(saved, w)).count() == 1)
         .then_some(only)
 }
 
@@ -644,8 +647,109 @@ fn restore_frame(current: &DesktopWindow, target: &WindowBounds) -> Result<(), A
     Ok(())
 }
 
-pub fn restore_desktop(saved: Vec<DesktopWindow>) -> Result<DesktopRestoreReport, AppError> {
-    Ok(restore_frames(&saved, &capture_desktop()?))
+pub fn restore_desktop(
+    saved: Vec<DesktopWindow>,
+    launchers: &std::path::Path,
+) -> Result<DesktopRestoreReport, AppError> {
+    check_ax_permission()?;
+    restore_with_launch(
+        &saved,
+        capture_desktop()?,
+        |frame| launch_snapshot_app(frame, launchers),
+        capture_desktop,
+    )
+}
+
+fn launch_snapshot_app(frame: &DesktopWindow, launchers: &std::path::Path) -> Result<(), AppError> {
+    let id = &frame.bundle_id;
+    if id.is_empty()
+        || id.starts_with(['.', '-'])
+        || !id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b".-_".contains(&c))
+    {
+        return Err(AppError::Validation("Invalid bundle identifier".into()));
+    }
+    let local = launchers.join(id);
+    let pinned = local.join("app").canonicalize().ok();
+    let mut open = std::process::Command::new("/usr/bin/open");
+    if let Some(path) = frame
+        .app_path
+        .as_deref()
+        .map(std::path::Path::new)
+        .or(pinned.as_deref())
+    {
+        if !path.is_absolute() || path.extension().is_none_or(|ext| ext != "app") {
+            return Err(AppError::Validation("Invalid application path".into()));
+        }
+        let info = plist::Value::from_file(path.join("Contents/Info.plist"))
+            .map_err(|e| AppError::NotFound(e.to_string()))?;
+        if info
+            .as_dictionary()
+            .and_then(|d| d.get("CFBundleIdentifier"))
+            .and_then(plist::Value::as_string)
+            != Some(id.as_str())
+        {
+            return Err(AppError::Validation("Application identity changed".into()));
+        }
+        open.arg(path);
+        // Only a local, explicitly pinned app can receive a project argument.
+        if pinned.as_deref() == Some(path) && local.join("project").is_symlink() {
+            let project = local
+                .join("project")
+                .canonicalize()
+                .map_err(|e| AppError::NotFound(e.to_string()))?;
+            open.arg("--args").arg(project);
+        }
+    } else {
+        open.arg("-b").arg(id);
+    }
+    let status = open
+        .status()
+        .map_err(|e| AppError::Platform(e.to_string()))?;
+    if !status.success() {
+        return Err(AppError::NotFound(id.clone()));
+    }
+    Ok(())
+}
+
+fn restore_with_launch(
+    saved: &[DesktopWindow],
+    mut live: Vec<DesktopWindow>,
+    mut launch: impl FnMut(&DesktopWindow) -> Result<(), AppError>,
+    mut capture: impl FnMut() -> Result<Vec<DesktopWindow>, AppError>,
+) -> Result<DesktopRestoreReport, AppError> {
+    use super::placement::{LAUNCH_MAX_ATTEMPTS, LAUNCH_POLL_INTERVAL};
+    let mut seen = std::collections::HashSet::new();
+    let mut pending = Vec::new();
+    for frame in saved {
+        if live.iter().any(|w| matches_app(frame, w))
+            || !seen.insert((&frame.bundle_id, &frame.app_path))
+        {
+            continue;
+        }
+        match launch(frame) {
+            Ok(()) => pending.push(frame),
+            Err(error) => log::warn!("Could not open {}: {error}", frame.bundle_id),
+        }
+    }
+    // Share one readiness deadline across all launched apps.
+    for _ in 0..LAUNCH_MAX_ATTEMPTS {
+        if pending.is_empty() {
+            break;
+        }
+        std::thread::sleep(LAUNCH_POLL_INTERVAL);
+        live = capture()?;
+        pending.retain(|frame| !live.iter().any(|w| matches_app(frame, w)));
+    }
+    let mut report = restore_frames(saved, &live);
+    for frame in saved {
+        if !live.iter().any(|w| matches_app(frame, w)) && !report.failed.contains(&frame.app_name) {
+            report.failed.push(frame.app_name.clone());
+        }
+    }
+    report.skipped.retain(|name| !report.failed.contains(name));
+    Ok(report)
 }
 
 fn restore_frames(saved: &[DesktopWindow], live: &[DesktopWindow]) -> DesktopRestoreReport {
@@ -1042,6 +1146,28 @@ pub fn place_app_window_with_monitors(
 #[cfg(test)]
 mod tests {
     #[test]
+    fn snapshot_distinguishes_app_copies_and_rejects_invalid_launch_targets() {
+        let mut frame: DesktopWindow = serde_json::from_str(r#"{"id":"macos:1:1","appName":"Editor","bundleId":"org.editor","appPath":"/Applications/Editor.app","bounds":{"x":0,"y":0,"width":800,"height":600}}"#).unwrap();
+        let other = DesktopWindow {
+            app_path: Some("/Applications/Dev/Editor.app".into()),
+            ..frame.clone()
+        };
+        assert!(!matches_app(&frame, &other));
+        let root = tempfile::tempdir().unwrap();
+        frame.app_path = Some("relative.app".into());
+        assert!(matches!(
+            launch_snapshot_app(&frame, root.path()),
+            Err(AppError::Validation(_))
+        ));
+        frame.bundle_id = "../invalid".into();
+        frame.app_path = None;
+        assert!(matches!(
+            launch_snapshot_app(&frame, root.path()),
+            Err(AppError::Validation(_))
+        ));
+    }
+
+    #[test]
     fn snapshot_launches_missing_apps_once_then_matches_new_window_ids() {
         let frame: DesktopWindow = serde_json::from_str(r#"{"id":"macos:1:1","appName":"Editor","bundleId":"org.editor","bounds":{"x":0,"y":0,"width":800,"height":600}}"#).unwrap();
         let live = DesktopWindow {
@@ -1092,6 +1218,7 @@ mod tests {
         let frame = |id: &str| DesktopWindow {
             id: id.into(),
             bundle_id: "org.editor".into(),
+            app_path: None,
             app_name: "Editor".into(),
             bounds: WindowBounds {
                 x: -900.,
