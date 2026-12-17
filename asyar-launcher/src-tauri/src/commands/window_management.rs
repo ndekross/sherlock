@@ -6,7 +6,7 @@
 use crate::error::AppError;
 use crate::permissions::ExtensionPermissionRegistry;
 use crate::window_management::types::{
-    validate_bounds_update, AppWindowInfo, WindowBounds, WindowBoundsUpdate,
+    validate_bounds_update, AppWindowInfo, DesktopWindow, WindowBounds, WindowBoundsUpdate,
 };
 use crate::AppState;
 
@@ -404,6 +404,40 @@ pub async fn window_place_app(
         Err(AppError::Platform(
             "Targeted app placement is only supported on macOS.".to_string(),
         ))
+    }
+}
+
+#[tauri::command]
+pub async fn window_capture_desktop(
+    permissions: tauri::State<'_, ExtensionPermissionRegistry>,
+    extension_id: Option<String>,
+) -> Result<Vec<DesktopWindow>, AppError> {
+    permissions.check(&extension_id, "window:manage")?;
+    #[cfg(target_os = "macos")]
+    return tauri::async_runtime::spawn_blocking(crate::window_management::macos::capture_desktop)
+        .await
+        .map_err(|e| AppError::Platform(e.to_string()))?;
+    #[cfg(not(target_os = "macos"))]
+    Err(AppError::Platform("Desktop capture requires macOS".into()))
+}
+
+#[tauri::command]
+pub async fn window_restore_desktop(
+    permissions: tauri::State<'_, ExtensionPermissionRegistry>,
+    extension_id: Option<String>,
+    windows: Vec<DesktopWindow>,
+) -> Result<Vec<String>, AppError> {
+    permissions.check(&extension_id, "window:manage")?;
+    #[cfg(target_os = "macos")]
+    return tauri::async_runtime::spawn_blocking(move || {
+        crate::window_management::macos::restore_desktop(windows)
+    })
+    .await
+    .map_err(|e| AppError::Platform(e.to_string()))?;
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = windows;
+        Err(AppError::Platform("Desktop restore requires macOS".into()))
     }
 }
 

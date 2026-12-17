@@ -45,6 +45,8 @@ vi.mock('./state.svelte', () => ({
     reset: vi.fn(),
   },
 }));
+import { promptDesktop } from './desktopPrompt';
+vi.mock('./desktopPrompt', () => ({ promptDesktop: vi.fn() }));
 vi.mock('./layoutLifecycle', () => ({
   applyCustomLayout: vi.fn(),
   syncLayoutToIndex: vi.fn(),
@@ -184,16 +186,11 @@ describe('WindowManagementExtension', () => {
       vi.mocked(feedbackService.showHUD).mockResolvedValue();
     });
 
-    it('captures window bounds, adds custom layout and returns no-view', async () => {
+    it('prompts for a desktop name without capturing the focused launcher', async () => {
       const result = await extension.executeCommand('save-current-layout');
-      expect(windowManagementService.getWindowBounds).toHaveBeenCalled();
-      expect(windowManagementState.addCustomLayout).toHaveBeenCalledWith(
-        '1200x800',
-        { x: 100, y: 100, width: 1200, height: 800 },
-        expect.anything(),
-      );
-      expect(feedbackService.showHUD).toHaveBeenCalledWith('Saved "1200x800"');
-      expect(result).toEqual({ type: 'no-view' });
+      expect(promptDesktop).toHaveBeenCalledOnce();
+      expect(windowManagementService.getWindowBounds).not.toHaveBeenCalled();
+      expect(result).toEqual({ type: 'view', viewPath: 'window-management/ManageView' });
     });
   });
 

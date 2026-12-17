@@ -1,6 +1,6 @@
 import { logService } from '../../services/log/logService';
 import type { IStorageService } from 'asyar-sdk/contracts';
-import type { WindowBounds } from '../../lib/ipc/commands';
+import type { DesktopWindow, WindowBounds } from '../../lib/ipc/commands';
 import { useListSelection } from '../../lib/listSelection.svelte';
 
 export interface AppPlacement {
@@ -12,7 +12,9 @@ export interface AppPlacement {
 }
 
 export type CustomLayout = { id: string; name: string } & (
-  { bounds: WindowBounds; apps?: never } | { apps: AppPlacement[]; bounds?: never }
+  | { bounds: WindowBounds; apps?: never; windows?: never }
+  | { apps: AppPlacement[]; bounds?: never; windows?: never }
+  | { windows: DesktopWindow[]; bounds?: never; apps?: never }
 );
 
 const STORAGE_KEY_LAYOUTS = 'custom_layouts';
@@ -29,7 +31,18 @@ export class WindowManagementState {
     if (!this.store || (id !== null && !this.customLayouts.some((l) => l.id === id && l.apps))) {
       throw new Error('Layout unavailable');
     }
-    const layout = { id: id ?? crypto.randomUUID(), name, apps: apps.map((app) => ({ ...app })) };
+    return this.persistLayout(
+      { id: id ?? crypto.randomUUID(), name, apps: apps.map((app) => ({ ...app })) },
+      id,
+    );
+  }
+
+  async addDesktop(name: string, windows: DesktopWindow[]) {
+    return this.persistLayout({ id: crypto.randomUUID(), name, windows }, null);
+  }
+
+  private async persistLayout(layout: CustomLayout, id: string | null) {
+    if (!this.store) throw new Error('Layout storage unavailable');
     const next =
       id === null
         ? [...this.customLayouts, layout]

@@ -12,6 +12,7 @@ import { DISPLAY_COMMAND_IDS, PRESET_IDS } from './presets';
 import { applyCustomLayout, syncLayoutToIndex, removeLayoutFromIndex } from './layoutLifecycle';
 import { isAnyModalOpen } from '../../components/base/Modal.logic';
 import ManageView from './ManageView.svelte';
+import { promptDesktop } from './desktopPrompt';
 import { getHostPlatform } from '../../lib/keyboard/hostPlatform';
 import { viewManager } from '../../services/extension/viewManager.svelte';
 import AppLayoutView from './AppLayoutView.svelte';
@@ -75,6 +76,12 @@ class WindowManagementExtension implements Extension {
     }
 
     if (commandId === 'save-current-layout') {
+      if (getHostPlatform() === 'macos') {
+        const viewPath = 'window-management/ManageView';
+        this.extensionManager?.navigateToView(viewPath);
+        await promptDesktop();
+        return { type: 'view', viewPath };
+      }
       await this.saveCurrentWindowLayout();
       return { type: 'no-view' };
     }
@@ -202,14 +209,16 @@ class WindowManagementExtension implements Extension {
     return matched.map((layout) => ({
       id: `cmd_window-management_layout_${layout.id}`,
       title: layout.name,
-      subtitle: layout.apps
-        ? layout.apps.map((app) => app.appName).join(', ')
-        : t('features.window_management.layout_subtitle', {
-            w: Math.round(layout.bounds.width),
-            h: Math.round(layout.bounds.height),
-            x: Math.round(layout.bounds.x),
-            y: Math.round(layout.bounds.y),
-          }),
+      subtitle: layout.windows
+        ? layout.windows.map((w) => w.appName).join(', ')
+        : layout.apps
+          ? layout.apps.map((app) => app.appName).join(', ')
+          : t('features.window_management.layout_subtitle', {
+              w: Math.round(layout.bounds.width),
+              h: Math.round(layout.bounds.height),
+              x: Math.round(layout.bounds.x),
+              y: Math.round(layout.bounds.y),
+            }),
       score: 0.7,
       icon: 'asyar-extension://window-management/assets/manage-layouts.png',
       actionPayload: { layoutId: layout.id },
@@ -268,6 +277,7 @@ class WindowManagementExtension implements Extension {
   private registerManageActions(): void {
     actionService.registerAction({
       id: 'window-management:save-current-window',
+      shortcut: 'Mod+N',
       title: t('features.window_management.act.save_layout'),
       description: t('features.window_management.act.save_layout_desc'),
       icon: 'icon:plus',
@@ -283,6 +293,7 @@ class WindowManagementExtension implements Extension {
   }
 
   private async saveCurrentWindowLayout(): Promise<void> {
+    if (getHostPlatform() === 'macos') return promptDesktop();
     if (!this.store) return;
     try {
       const bounds = await windowManagementService.getWindowBounds();

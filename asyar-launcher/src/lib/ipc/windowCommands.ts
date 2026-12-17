@@ -171,6 +171,17 @@ export interface WindowBounds {
   height: number;
 }
 
+export interface DesktopWindow {
+  id: string;
+  bundleId: string;
+  appName: string;
+  bounds: WindowBounds;
+}
+
+export const windowCaptureDesktop = () => invokeSafe<DesktopWindow[]>('window_capture_desktop');
+export const windowRestoreDesktop = (windows: DesktopWindow[]) =>
+  invokeSafe<string[]>('window_restore_desktop', { windows });
+
 export interface WindowBoundsUpdate {
   x?: number;
   y?: number;

@@ -16,6 +16,7 @@ use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
 use core_foundation::string::CFString;
 
+use super::types::{validate_bounds_update, DesktopWindow};
 use crate::error::AppError;
 use crate::window_management::types::{AppWindowInfo, WindowBounds, WindowBoundsUpdate};
 
@@ -300,8 +301,7 @@ pub fn set_window_fullscreen(enable: bool) -> Result<(), AppError> {
     }
 }
 
-/// Attempts to retrieve a window's title via the Accessibility API as a fallback.
-unsafe fn get_window_title_via_ax(pid: i32, target_wid: u32) -> Option<String> {
+unsafe fn ax_window(pid: i32, target_wid: u32) -> Option<CFType> {
     let app_elem = AXUIElementCreateApplication(pid);
     if app_elem.is_null() {
         return None;
@@ -324,22 +324,29 @@ unsafe fn get_window_title_via_ax(pid: i32, target_wid: u32) -> Option<String> {
             let win_elem = w.as_CFTypeRef() as *mut c_void;
             let mut elem_wid: u32 = 0;
             if _AXUIElementGetWindow(win_elem, &mut elem_wid) == 0 && elem_wid == target_wid {
-                let title_attr = NSString::from_str("AXTitle");
-                let mut title_ref: *mut c_void = ptr::null_mut();
-                if AXUIElementCopyAttributeValue(
-                    win_elem,
-                    Retained::as_ptr(&title_attr) as *mut _,
-                    &mut title_ref,
-                ) == 0
-                    && !title_ref.is_null()
-                {
-                    let cf_title: CFString = CFString::wrap_under_create_rule(title_ref as _);
-                    let title_str = cf_title.to_string();
-                    if !title_str.trim().is_empty() {
-                        return Some(title_str);
-                    }
-                }
+                return Some(CFType::wrap_under_get_rule(w.as_CFTypeRef()));
             }
+        }
+    }
+    None
+}
+
+unsafe fn get_window_title_via_ax(pid: i32, target_wid: u32) -> Option<String> {
+    let window = ax_window(pid, target_wid)?;
+    let win_elem = window.as_CFTypeRef() as *mut c_void;
+    let title_attr = NSString::from_str("AXTitle");
+    let mut title_ref: *mut c_void = ptr::null_mut();
+    if AXUIElementCopyAttributeValue(
+        win_elem,
+        Retained::as_ptr(&title_attr) as *mut _,
+        &mut title_ref,
+    ) == 0
+        && !title_ref.is_null()
+    {
+        let cf_title: CFString = CFString::wrap_under_create_rule(title_ref as _);
+        let title_str = cf_title.to_string();
+        if !title_str.trim().is_empty() {
+            return Some(title_str);
         }
     }
     None
@@ -348,6 +355,20 @@ unsafe fn get_window_title_via_ax(pid: i32, target_wid: u32) -> Option<String> {
 /// Enumerates on-screen and active windows using CoreGraphics and Accessibility.
 pub fn list_windows(app: &tauri::AppHandle) -> Result<Vec<AppWindowInfo>, AppError> {
     let icon_cache_dir = app.path().app_data_dir().map(|d| d.join("icon_cache")).ok();
+    enumerate_windows(icon_cache_dir, None)
+}
+
+pub fn capture_desktop() -> Result<Vec<DesktopWindow>, AppError> {
+    check_ax_permission()?;
+    let mut frames = Vec::new();
+    enumerate_windows(None, Some(&mut frames))?;
+    Ok(frames)
+}
+
+fn enumerate_windows(
+    icon_cache_dir: Option<std::path::PathBuf>,
+    mut frames: Option<&mut Vec<DesktopWindow>>,
+) -> Result<Vec<AppWindowInfo>, AppError> {
     let our_pid = std::process::id() as i32;
 
     unsafe {
@@ -416,6 +437,7 @@ pub fn list_windows(app: &tauri::AppHandle) -> Result<Vec<AppWindowInfo>, AppErr
             }
 
             // Check dimensions (must be > 50x50 to avoid invisible/helper windows)
+            let mut bounds = None;
             if let Some(bounds_val) = dict.find(&bounds_key) {
                 let bounds_dict_ref =
                     bounds_val.as_CFTypeRef() as core_foundation::dictionary::CFDictionaryRef;
@@ -436,6 +458,20 @@ pub fn list_windows(app: &tauri::AppHandle) -> Result<Vec<AppWindowInfo>, AppErr
                         .unwrap_or(0.0);
                     if width < 50.0 || height < 50.0 {
                         continue;
+                    }
+                    let coord = |key| {
+                        bdict
+                            .find(&CFString::new(key))
+                            .and_then(|v| v.downcast::<CFNumber>())
+                            .and_then(|n| n.to_f64())
+                    };
+                    if let (Some(x), Some(y)) = (coord("X"), coord("Y")) {
+                        bounds = Some(WindowBounds {
+                            x,
+                            y,
+                            width,
+                            height,
+                        });
                     }
                 }
             }
@@ -490,6 +526,17 @@ pub fn list_windows(app: &tauri::AppHandle) -> Result<Vec<AppWindowInfo>, AppErr
                     .unwrap_or_else(|| "Unknown".to_string());
             }
 
+            if let Some(out) = frames.as_mut() {
+                if let (Some(bounds), Some(bundle_id)) = (bounds, app_bundle_id) {
+                    out.push(DesktopWindow {
+                        id: format!("macos:{pid}:{wid}"),
+                        bundle_id,
+                        app_name,
+                        bounds,
+                    });
+                }
+                continue;
+            }
             let mut title = dict
                 .find(&name_key)
                 .and_then(|v| v.downcast::<CFString>())
@@ -533,6 +580,81 @@ pub fn list_windows(app: &tauri::AppHandle) -> Result<Vec<AppWindowInfo>, AppErr
 
         Ok(results)
     }
+}
+
+fn find_frame<'a>(
+    saved: &DesktopWindow,
+    all: &[DesktopWindow],
+    live: &'a [DesktopWindow],
+) -> Option<&'a DesktopWindow> {
+    let mut candidates = live.iter().filter(|w| w.bundle_id == saved.bundle_id);
+    if let Some(exact) = candidates.clone().find(|w| w.id == saved.id) {
+        return Some(exact);
+    }
+    // After an app restart, never guess between multiple documents.
+    let only = candidates.next()?;
+    (candidates.next().is_none()
+        && all
+            .iter()
+            .filter(|w| w.bundle_id == saved.bundle_id)
+            .count()
+            == 1)
+        .then_some(only)
+}
+
+fn restore_frame(current: &DesktopWindow, target: &WindowBounds) -> Result<(), AppError> {
+    let old = &current.bounds;
+    if old == target {
+        return Ok(());
+    }
+    let resize = old.width != target.width || old.height != target.height;
+    let update = WindowBoundsUpdate {
+        x: Some(target.x),
+        y: Some(target.y),
+        width: resize.then_some(target.width),
+        height: resize.then_some(target.height),
+    };
+    validate_bounds_update(&update)?;
+    let missing = || AppError::NotFound("Window closed".into());
+    let (pid, wid) = current
+        .id
+        .strip_prefix("macos:")
+        .and_then(|s| s.split_once(':'))
+        .ok_or_else(missing)?;
+    unsafe {
+        let window = ax_window(
+            pid.parse().map_err(|_| missing())?,
+            wid.parse().map_err(|_| missing())?,
+        )
+        .ok_or_else(missing)?;
+        let element = window.as_CFTypeRef() as *mut c_void;
+        apply_bounds_update(element, &update)?;
+        // macOS can clamp a large window's origin before shrinking it.
+        if resize {
+            apply_bounds_update(
+                element,
+                &WindowBoundsUpdate {
+                    width: None,
+                    height: None,
+                    ..update
+                },
+            )?;
+        }
+    }
+    Ok(())
+}
+
+pub fn restore_desktop(saved: Vec<DesktopWindow>) -> Result<Vec<String>, AppError> {
+    let live = capture_desktop()?;
+    let mut failed = Vec::new();
+    for frame in &saved {
+        if !find_frame(frame, &saved, &live)
+            .is_some_and(|current| restore_frame(current, &frame.bounds).is_ok())
+        {
+            failed.push(frame.app_name.clone());
+        }
+    }
+    Ok(failed)
 }
 
 /// Brings a specific window to the foreground and focuses it.
@@ -908,6 +1030,30 @@ pub fn place_app_window_with_monitors(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn snapshot_matches_exact_windows_or_unambiguous_reopens_only() {
+        use super::{find_frame, DesktopWindow, WindowBounds};
+        let frame = |id: &str| DesktopWindow {
+            id: id.into(),
+            bundle_id: "org.editor".into(),
+            app_name: "Editor".into(),
+            bounds: WindowBounds {
+                x: -900.,
+                y: 73.,
+                width: 891.,
+                height: 600.,
+            },
+        };
+        let saved = [frame("a"), frame("b")];
+        let live = [frame("b"), frame("c")];
+        assert_eq!(find_frame(&saved[1], &saved, &live).unwrap().id, "b");
+        assert!(find_frame(&saved[0], &saved, &live[..1]).is_none());
+        assert!(find_frame(&saved[0], &saved[..1], &live).is_none());
+        assert_eq!(
+            find_frame(&saved[0], &saved[..1], &live[1..]).unwrap().id,
+            "c"
+        );
+    }
     use super::*;
 
     #[test]

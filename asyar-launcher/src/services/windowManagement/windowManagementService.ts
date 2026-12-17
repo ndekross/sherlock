@@ -2,6 +2,10 @@ import type { AppWindowInfo } from '../../bindings';
 import type { WindowBounds, WindowBoundsUpdate } from '../../lib/ipc/commands';
 import * as commands from '../../lib/ipc/commands';
 
+export const captureDesktop = () => commands.windowCaptureDesktop();
+export const restoreDesktop: typeof commands.windowRestoreDesktop = (windows) =>
+  commands.windowRestoreDesktop(windows);
+
 // Launching applications is outside the extension registry's window:manage grant.
 export const placeApp: typeof commands.windowPlaceApp = (...args) =>
   commands.windowPlaceApp(...args);

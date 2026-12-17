@@ -1321,10 +1321,11 @@
       "next_display": "Próxima Tela",
       "previous_display": "Tela Anterior",
       "no_layouts": "Nenhum layout personalizado ainda",
-      "no_layouts_description": "Posicione qualquer janela na tela e pressione ⌘N (ou ⌘K → Salvar Janela Atual como Layout) para capturá-la.",
+      "no_layouts_description": "Organize as janelas e pressione ⌘N para salvar o layout. Busque pelo nome para restaurá-lo.",
+      "desktop_saved": "“{name}” salvo · Janelas: {count}",
       "custom_layouts_header": "Layouts Personalizados",
-      "save_current_layout_title": "Salvar Janela Atual como Layout",
-      "save_current_layout_desc": "Captura o tamanho e a posição da janela em primeiro plano como layout personalizado",
+      "save_current_layout_title": "Salvar layout atual",
+      "save_current_layout_desc": "Salvar a posição e o tamanho das janelas visíveis",
       "rename_layout_title": "Renomear Layout",
       "rename_layout_subtitle": "Dê um nome reconhecível a este layout de janela",
       "rename_layout_placeholder": "ex: Trabalho, Foco Direita...",
@@ -1340,8 +1341,8 @@
       "badge_active": "Ativa",
       "badge_minimized": "Minimizada",
       "act": {
-        "save_layout": "Salvar janela atual como layout",
-        "save_layout_desc": "Capturar a posição e o tamanho da janela da frente como um layout personalizado"
+        "save_layout": "Salvar layout atual",
+        "save_layout_desc": "Salvar a posição e o tamanho das janelas visíveis"
       },
       "err_no_layout": "Nenhum nome ou ID de layout informado",
       "err_not_found": "Layout \"{name}\" não encontrado",

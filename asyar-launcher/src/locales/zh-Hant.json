@@ -1321,10 +1321,11 @@
       "next_display": "下一臺顯示器",
       "previous_display": "上一臺顯示器",
       "no_layouts": "暫無自訂佈局",
-      "no_layouts_description": "把任意視窗擺放到螢幕上的位置，然後按 ⌘N（或 ⌘K → 將目前視窗儲存為佈局）來捕獲它。",
+      "no_layouts_description": "排列視窗後按 ⌘N 儲存佈局。搜尋佈局名稱即可還原。",
+      "desktop_saved": "已儲存「{name}」· {count} 個視窗",
       "custom_layouts_header": "自訂佈局",
-      "save_current_layout_title": "將目前視窗儲存為佈局",
-      "save_current_layout_desc": "把最前面視窗的位置和尺寸儲存為自訂佈局",
+      "save_current_layout_title": "儲存目前佈局",
+      "save_current_layout_desc": "儲存可見視窗的位置和大小",
       "rename_layout_title": "重新命名佈局",
       "rename_layout_subtitle": "給這個窗口布局起一個便於識別的名字",
       "rename_layout_placeholder": "例如：工作設定、右側專注……",
@@ -1340,8 +1341,8 @@
       "badge_active": "目前",
       "badge_minimized": "已最小化",
       "act": {
-        "save_layout": "將目前視窗儲存為版面配置",
-        "save_layout_desc": "將最前方視窗的位置與大小儲存為自訂版面配置"
+        "save_layout": "儲存目前佈局",
+        "save_layout_desc": "儲存可見視窗的位置和大小"
       },
       "err_no_layout": "未提供版面配置名稱或 ID",
       "err_not_found": "找不到版面配置「{name}」",

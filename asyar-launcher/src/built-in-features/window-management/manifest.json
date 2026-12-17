@@ -188,11 +188,12 @@
     },
     {
       "id": "save-current-layout",
-      "name": "Save Current Window as Layout",
-      "description": "Save the frontmost window position and size as a custom layout",
-      "trigger": "save window layout position custom",
+      "name": "Save Current Layout",
+      "description": "Save the positions and sizes of visible windows on macOS",
+      "trigger": "save window layout position custom desktop snapshot workspace",
       "icon": "assets/save-layout.png",
-      "mode": "background"
+      "mode": "view",
+      "component": "ManageView"
     },
     {
       "id": "previous-display",

@@ -3,6 +3,7 @@ import { windowManagementState, type CustomLayout, type AppPlacement } from './s
 import { PRESET_IDS } from './presets';
 import {
   placeApp,
+  restoreDesktop,
   windowManagementService,
 } from '../../services/windowManagement/windowManagementService';
 import { feedbackService } from '../../services/feedback/feedbackService.svelte';
@@ -11,6 +12,13 @@ import { commandService } from '../../services/extension/commandService.svelte';
 import { shortcutService } from '../shortcuts/shortcutService';
 import { logService } from '../../services/log/logService';
 import type { IStorageService } from 'asyar-sdk/contracts';
+import type { DesktopWindow } from '../../lib/ipc/commands';
+
+export async function saveDesktop(name: string, windows: DesktopWindow[]) {
+  if (!name.trim() || !windows.length) throw new Error('Invalid desktop layout');
+  const layout = await windowManagementState.addDesktop(name.trim(), windows);
+  await syncLayoutToIndex(layout, windowManagementState.store ?? undefined);
+}
 
 export async function saveAppLayout(
   name: string,
@@ -48,6 +56,10 @@ async function applyApps(name: string, apps: AppPlacement[]) {
       failures.push(app.appName);
     }
   }
+  await reportPlacement(name, failures);
+}
+
+async function reportPlacement(name: string, failures: string[]) {
   if (failures.length) {
     await feedbackService.showHUD(
       `${t('features.window_management.err_apply')}: ${failures.join(', ')}`,
@@ -63,6 +75,8 @@ export async function applyCustomLayout(
   store?: IStorageService,
 ): Promise<void> {
   try {
+    if (layout.windows)
+      return await reportPlacement(layout.name, await restoreDesktop(layout.windows));
     if (layout.apps) return await applyApps(layout.name, layout.apps);
     const current = await windowManagementService.getWindowBounds();
     if (store) {

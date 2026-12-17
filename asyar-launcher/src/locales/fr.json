@@ -1321,10 +1321,11 @@
       "next_display": "Écran suivant",
       "previous_display": "Écran précédent",
       "no_layouts": "Aucune disposition personnalisée pour l'instant",
-      "no_layouts_description": "Placez une fenêtre à l'écran et appuyez sur ⌘N (ou ⌘K → Enregistrer la fenêtre actuelle comme disposition) pour la capturer.",
+      "no_layouts_description": "Disposez vos fenêtres puis appuyez sur ⌘N pour enregistrer la disposition. Recherchez son nom pour la restaurer.",
+      "desktop_saved": "« {name} » enregistrée · Fenêtres : {count}",
       "custom_layouts_header": "Dispositions personnalisées",
-      "save_current_layout_title": "Enregistrer la fenêtre actuelle comme disposition",
-      "save_current_layout_desc": "Capturer la position et la taille de la fenêtre au premier plan comme disposition personnalisée",
+      "save_current_layout_title": "Enregistrer la disposition actuelle",
+      "save_current_layout_desc": "Enregistrer la position et la taille des fenêtres visibles",
       "rename_layout_title": "Renommer la disposition",
       "rename_layout_subtitle": "Donner un nom reconnaissable à cette disposition de fenêtre",
       "rename_layout_placeholder": "ex. Poste de travail, Focus à droite…",
@@ -1340,8 +1341,8 @@
       "badge_active": "Active",
       "badge_minimized": "Réduite",
       "act": {
-        "save_layout": "Enregistrer la fenêtre actuelle comme disposition",
-        "save_layout_desc": "Capturer la position et la taille de la fenêtre au premier plan comme disposition personnalisée"
+        "save_layout": "Enregistrer la disposition actuelle",
+        "save_layout_desc": "Enregistrer la position et la taille des fenêtres visibles"
       },
       "err_no_layout": "Aucun nom ni identifiant de disposition fourni",
       "err_not_found": "Disposition « {name} » introuvable",

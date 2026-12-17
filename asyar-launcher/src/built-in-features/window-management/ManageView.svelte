@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { promptDesktop } from './desktopPrompt';
   import { ListItem, EmptyState } from '../../components';
   import { windowManagementState } from './state.svelte';
   import { getHostPlatform } from '../../lib/keyboard/hostPlatform';
@@ -33,6 +34,7 @@
   }
 
   async function handleSaveCurrent() {
+    if (getHostPlatform() === 'macos') return promptDesktop();
     try {
       const bounds = await windowManagementService.getWindowBounds();
       const name = `${Math.round(bounds.width)}x${Math.round(bounds.height)}`;
@@ -200,9 +202,11 @@
       {#each layouts as layout, index (layout.id)}
         <ListItem
           title={layout.name}
-          subtitle={layout.apps
-            ? layout.apps.map((app) => app.appName).join(', ')
-            : `${Math.round(layout.bounds.width)}×${Math.round(layout.bounds.height)} at (${Math.round(layout.bounds.x)}, ${Math.round(layout.bounds.y)})`}
+          subtitle={layout.windows
+            ? layout.windows.map((w) => w.appName).join(', ')
+            : layout.apps
+              ? layout.apps.map((app) => app.appName).join(', ')
+              : `${Math.round(layout.bounds.width)}×${Math.round(layout.bounds.height)} at (${Math.round(layout.bounds.x)}, ${Math.round(layout.bounds.y)})`}
           selected={selectedIndex === index}
           onclick={() => {
             windowManagementState.setIndex(index);

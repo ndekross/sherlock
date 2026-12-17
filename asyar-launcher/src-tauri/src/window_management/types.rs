@@ -9,6 +9,15 @@ pub struct WindowBounds {
     pub height: f64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopWindow {
+    pub id: String,
+    pub bundle_id: String,
+    pub app_name: String,
+    pub bounds: WindowBounds,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct WindowBoundsUpdate {
     pub x: Option<f64>,

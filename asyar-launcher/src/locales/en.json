@@ -1321,10 +1321,11 @@
       "next_display": "Next Display",
       "previous_display": "Previous Display",
       "no_layouts": "No custom layouts yet",
-      "no_layouts_description": "Position any window on screen and press ⌘N (or ⌘K → Save Current Window as Layout) to capture it.",
+      "no_layouts_description": "Arrange your windows, then press ⌘N to save the layout. Search for its name to restore it.",
+      "desktop_saved": "Saved “{name}” · Windows: {count}",
       "custom_layouts_header": "Custom Layouts",
-      "save_current_layout_title": "Save Current Window as Layout",
-      "save_current_layout_desc": "Capture the frontmost window position and size as a custom layout",
+      "save_current_layout_title": "Save Current Layout",
+      "save_current_layout_desc": "Save the positions and sizes of visible windows",
       "rename_layout_title": "Rename Layout",
       "rename_layout_subtitle": "Give this window layout a recognizable name",
       "rename_layout_placeholder": "e.g. Work Setup, Right Focus...",
@@ -1340,8 +1341,8 @@
       "badge_active": "Active",
       "badge_minimized": "Minimized",
       "act": {
-        "save_layout": "Save Current Window as Layout",
-        "save_layout_desc": "Capture the frontmost window position and size as a custom layout"
+        "save_layout": "Save Current Layout",
+        "save_layout_desc": "Save the positions and sizes of visible windows"
       },
       "err_no_layout": "No layout name or ID provided",
       "err_not_found": "Layout \"{name}\" not found",

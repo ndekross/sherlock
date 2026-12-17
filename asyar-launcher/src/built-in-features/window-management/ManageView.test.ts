@@ -4,7 +4,8 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 import ManageView from './ManageView.svelte';
 import { windowManagementState } from './state.svelte';
 import { actionService } from '../../services/action/actionService.svelte';
-import { renameLayout } from './layoutLifecycle';
+import { renameLayout, saveDesktop } from './layoutLifecycle';
+import { captureDesktop } from '../../services/windowManagement/windowManagementService';
 import { viewManager } from '../../services/extension/viewManager.svelte';
 
 vi.mock('../../lib/keyboard/hostPlatform', async (original) => ({
@@ -23,6 +24,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 }));
 
 vi.mock('./layoutLifecycle', () => ({
+  saveDesktop: vi.fn(),
   applyCustomLayout: vi.fn().mockResolvedValue(undefined),
   deleteLayout: vi.fn().mockResolvedValue(undefined),
   renameLayout: vi.fn().mockResolvedValue(undefined),
@@ -30,6 +32,7 @@ vi.mock('./layoutLifecycle', () => ({
 }));
 
 vi.mock('../../services/windowManagement/windowManagementService', () => ({
+  captureDesktop: vi.fn(),
   windowManagementService: {
     getWindowBounds: vi.fn().mockResolvedValue({ x: 0, y: 0, width: 1440, height: 900 }),
   },
@@ -80,6 +83,23 @@ describe('WindowManagement ManageView', () => {
     expect(navigate).toHaveBeenCalledWith('window-management/AppLayoutView', { searchable: false });
     await actions.find((a) => a.id === 'window-management:create-app-layout')?.execute();
     expect(windowManagementState.editingLayoutId).toBeNull();
+  });
+
+  it('captures the desktop before asking for a name with Mod+N, even with no layouts', async () => {
+    windowManagementState.customLayouts = [];
+    const windows = ['Editor', 'Browser'].map((appName, i) => ({
+      id: `macos:42:${i}`,
+      bundleId: `org.${appName}`,
+      appName,
+      bounds: { x: -800 + i * 800, y: 40, width: 800, height: 700 },
+    }));
+    vi.mocked(captureDesktop).mockResolvedValueOnce(windows);
+    render(ManageView);
+    const save = actionService.getAllActions().find((a) => a.shortcut === 'Mod+N');
+    await save?.execute();
+    expect(actionService.activePrompt?.contextLabel).toBe('Editor, Browser');
+    await actionService.activePrompt?.onsave('My desktop');
+    expect(saveDesktop).toHaveBeenCalledWith('My desktop', windows);
   });
 
   it('registers Mod+Shift+E rename action for selected layout', () => {

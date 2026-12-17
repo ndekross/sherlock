@@ -132,6 +132,8 @@ macro_rules! window_commands {
                 $crate::commands::window_management_focus_window,
                 $crate::commands::window_management_close_window,
                 $crate::commands::window_place_app,
+                $crate::commands::window_capture_desktop,
+                $crate::commands::window_restore_desktop,
             )
         )
     };

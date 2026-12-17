@@ -1321,10 +1321,11 @@
       "next_display": "下一台显示器",
       "previous_display": "上一台显示器",
       "no_layouts": "暂无自定义布局",
-      "no_layouts_description": "把任意窗口摆放到屏幕上的位置，然后按 ⌘N（或 ⌘K → 将当前窗口保存为布局）来捕获它。",
+      "no_layouts_description": "排列窗口后按 ⌘N 保存布局。搜索布局名称即可恢复。",
+      "desktop_saved": "已保存“{name}” · {count} 个窗口",
       "custom_layouts_header": "自定义布局",
-      "save_current_layout_title": "将当前窗口保存为布局",
-      "save_current_layout_desc": "把最前面窗口的位置和尺寸保存为自定义布局",
+      "save_current_layout_title": "保存当前布局",
+      "save_current_layout_desc": "保存可见窗口的位置和大小",
       "rename_layout_title": "重命名布局",
       "rename_layout_subtitle": "给这个窗口布局起一个便于识别的名字",
       "rename_layout_placeholder": "例如：工作配置、右侧专注……",
@@ -1340,8 +1341,8 @@
       "badge_active": "当前",
       "badge_minimized": "已最小化",
       "act": {
-        "save_layout": "将当前窗口保存为布局",
-        "save_layout_desc": "将最前窗口的位置和大小保存为自定义布局"
+        "save_layout": "保存当前布局",
+        "save_layout_desc": "保存可见窗口的位置和大小"
       },
       "err_no_layout": "未提供布局名称或 ID",
       "err_not_found": "未找到布局“{name}”",

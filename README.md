@@ -18,7 +18,11 @@ pnpm --dir asyar-launcher exec tauri build --bundles app &&
 
 ## App layouts on macOS
 
-Allow Sherlock in **System Settings → Privacy & Security → Accessibility** so it can move windows. Search for **Create App Layout**, name it (for example, `Coding`), and choose a position, display, and launch preference for each app. Try your editor on the left half and a browser on the right.
+Allow Sherlock in **System Settings → Privacy & Security → Accessibility** so it can move windows.
+
+**Save an arrangement:** Move and resize windows by hand, then run **Save Current Layout** or press **⌘N** in **Manage Window Layouts**. Name it and press Return. Search for that name to restore the visible windows to their saved positions and sizes. Sherlock excludes itself, minimized windows and other Spaces. Keep the same displays connected. If you reopen an app, Sherlock can match a single saved window to a single open window. It skips ambiguous matches.
+
+**Use presets:** Search for **Create App Layout**, name it (for example, `Coding`), and choose a position, display, and launch preference for each app. Try your editor on the left half and a browser on the right.
 
 Save, then search for `Coding` and press Return to apply it. In **Manage Window Layouts**, select the layout and press **⌘K** to edit it. Each layout targets one window per app. If an app can't be placed, Sherlock reports its name and continues with the others.
 
