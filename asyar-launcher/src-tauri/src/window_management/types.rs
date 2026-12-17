@@ -18,6 +18,12 @@ pub struct DesktopWindow {
     pub bounds: WindowBounds,
 }
 
+#[derive(Debug, Default, Serialize)]
+pub struct DesktopRestoreReport {
+    pub skipped: Vec<String>,
+    pub failed: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct WindowBoundsUpdate {
     pub x: Option<f64>,

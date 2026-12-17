@@ -6,7 +6,8 @@
 use crate::error::AppError;
 use crate::permissions::ExtensionPermissionRegistry;
 use crate::window_management::types::{
-    validate_bounds_update, AppWindowInfo, DesktopWindow, WindowBounds, WindowBoundsUpdate,
+    validate_bounds_update, AppWindowInfo, DesktopRestoreReport, DesktopWindow, WindowBounds,
+    WindowBoundsUpdate,
 };
 use crate::AppState;
 
@@ -426,7 +427,7 @@ pub async fn window_restore_desktop(
     permissions: tauri::State<'_, ExtensionPermissionRegistry>,
     extension_id: Option<String>,
     windows: Vec<DesktopWindow>,
-) -> Result<Vec<String>, AppError> {
+) -> Result<DesktopRestoreReport, AppError> {
     permissions.check(&extension_id, "window:manage")?;
     #[cfg(target_os = "macos")]
     return tauri::async_runtime::spawn_blocking(move || {

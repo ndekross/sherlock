@@ -1323,6 +1323,7 @@
       "no_layouts": "暂无自定义布局",
       "no_layouts_description": "排列窗口后按 ⌘N 保存布局。搜索布局名称即可恢复。",
       "desktop_saved": "已保存“{name}” · {count} 个窗口",
+      "desktop_skipped": "已跳过：{apps}",
       "custom_layouts_header": "自定义布局",
       "save_current_layout_title": "保存当前布局",
       "save_current_layout_desc": "保存可见窗口的位置和大小",

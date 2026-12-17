@@ -180,7 +180,7 @@ export interface DesktopWindow {
 
 export const windowCaptureDesktop = () => invokeSafe<DesktopWindow[]>('window_capture_desktop');
 export const windowRestoreDesktop = (windows: DesktopWindow[]) =>
-  invokeSafe<string[]>('window_restore_desktop', { windows });
+  invokeSafe<{ skipped: string[]; failed: string[] }>('window_restore_desktop', { windows });
 
 export interface WindowBoundsUpdate {
   x?: number;

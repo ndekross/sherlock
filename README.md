@@ -20,7 +20,9 @@ pnpm --dir asyar-launcher exec tauri build --bundles app &&
 
 Allow Sherlock in **System Settings → Privacy & Security → Accessibility** so it can move windows.
 
-**Save an arrangement:** Move and resize windows by hand, then run **Save Current Layout** or press **⌘N** in **Manage Window Layouts**. Name it and press Return. Search for that name to restore the visible windows to their saved positions and sizes. Sherlock excludes itself, minimized windows and other Spaces. Keep the same displays connected. If you reopen an app, Sherlock can match a single saved window to a single open window. It skips ambiguous matches.
+**Save an arrangement:** Move and resize windows by hand, then run **Save Current Layout** or press **⌘N** in **Manage Window Layouts**. Name it and press Return. Search for that name to restore the visible windows to their saved positions and sizes. Sherlock excludes itself, minimized windows and other Spaces. Keep the same displays connected.
+
+Sherlock skips closed or ambiguous windows and restores the rest. To include a closed app, reopen it and run the same layout again. Sherlock can match a single saved window to a single open window after an app restarts.
 
 **Use presets:** Search for **Create App Layout**, name it (for example, `Coding`), and choose a position, display, and launch preference for each app. Try your editor on the left half and a browser on the right.
 

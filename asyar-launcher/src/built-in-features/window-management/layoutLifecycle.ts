@@ -59,14 +59,17 @@ async function applyApps(name: string, apps: AppPlacement[]) {
   await reportPlacement(name, failures);
 }
 
-async function reportPlacement(name: string, failures: string[]) {
+async function reportPlacement(name: string, failures: string[], skipped: string[] = []) {
+  const suffix = skipped.length
+    ? ` · ${t('features.window_management.desktop_skipped', { apps: skipped.join(', ') })}`
+    : '';
   if (failures.length) {
     await feedbackService.showHUD(
-      `${t('features.window_management.err_apply')}: ${failures.join(', ')}`,
+      `${t('features.window_management.err_apply')}: ${failures.join(', ')}${suffix}`,
       { severity: 'warning' },
     );
   } else {
-    await feedbackService.showHUD(name);
+    await feedbackService.showHUD(name + suffix);
   }
 }
 
@@ -75,8 +78,10 @@ export async function applyCustomLayout(
   store?: IStorageService,
 ): Promise<void> {
   try {
-    if (layout.windows)
-      return await reportPlacement(layout.name, await restoreDesktop(layout.windows));
+    if (layout.windows) {
+      const { failed, skipped } = await restoreDesktop(layout.windows);
+      return await reportPlacement(layout.name, failed, skipped);
+    }
     if (layout.apps) return await applyApps(layout.name, layout.apps);
     const current = await windowManagementService.getWindowBounds();
     if (store) {

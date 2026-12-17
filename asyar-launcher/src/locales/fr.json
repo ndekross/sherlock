@@ -1323,6 +1323,7 @@
       "no_layouts": "Aucune disposition personnalisée pour l'instant",
       "no_layouts_description": "Disposez vos fenêtres puis appuyez sur ⌘N pour enregistrer la disposition. Recherchez son nom pour la restaurer.",
       "desktop_saved": "« {name} » enregistrée · Fenêtres : {count}",
+      "desktop_skipped": "Fenêtres ignorées : {apps}",
       "custom_layouts_header": "Dispositions personnalisées",
       "save_current_layout_title": "Enregistrer la disposition actuelle",
       "save_current_layout_desc": "Enregistrer la position et la taille des fenêtres visibles",

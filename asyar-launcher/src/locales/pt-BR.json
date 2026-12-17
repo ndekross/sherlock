@@ -1323,6 +1323,7 @@
       "no_layouts": "Nenhum layout personalizado ainda",
       "no_layouts_description": "Organize as janelas e pressione ⌘N para salvar o layout. Busque pelo nome para restaurá-lo.",
       "desktop_saved": "“{name}” salvo · Janelas: {count}",
+      "desktop_skipped": "Janelas ignoradas: {apps}",
       "custom_layouts_header": "Layouts Personalizados",
       "save_current_layout_title": "Salvar layout atual",
       "save_current_layout_desc": "Salvar a posição e o tamanho das janelas visíveis",

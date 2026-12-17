@@ -1323,6 +1323,7 @@
       "no_layouts": "No custom layouts yet",
       "no_layouts_description": "Arrange your windows, then press ⌘N to save the layout. Search for its name to restore it.",
       "desktop_saved": "Saved “{name}” · Windows: {count}",
+      "desktop_skipped": "Skipped: {apps}",
       "custom_layouts_header": "Custom Layouts",
       "save_current_layout_title": "Save Current Layout",
       "save_current_layout_desc": "Save the positions and sizes of visible windows",

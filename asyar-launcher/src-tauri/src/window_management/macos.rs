@@ -16,7 +16,7 @@ use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
 use core_foundation::string::CFString;
 
-use super::types::{validate_bounds_update, DesktopWindow};
+use super::types::{validate_bounds_update, DesktopRestoreReport, DesktopWindow};
 use crate::error::AppError;
 use crate::window_management::types::{AppWindowInfo, WindowBounds, WindowBoundsUpdate};
 
@@ -644,17 +644,28 @@ fn restore_frame(current: &DesktopWindow, target: &WindowBounds) -> Result<(), A
     Ok(())
 }
 
-pub fn restore_desktop(saved: Vec<DesktopWindow>) -> Result<Vec<String>, AppError> {
-    let live = capture_desktop()?;
-    let mut failed = Vec::new();
-    for frame in &saved {
-        if !find_frame(frame, &saved, &live)
-            .is_some_and(|current| restore_frame(current, &frame.bounds).is_ok())
-        {
-            failed.push(frame.app_name.clone());
+pub fn restore_desktop(saved: Vec<DesktopWindow>) -> Result<DesktopRestoreReport, AppError> {
+    Ok(restore_frames(&saved, &capture_desktop()?))
+}
+
+fn restore_frames(saved: &[DesktopWindow], live: &[DesktopWindow]) -> DesktopRestoreReport {
+    let mut report = DesktopRestoreReport::default();
+    for frame in saved {
+        let names = match find_frame(frame, saved, live) {
+            None => &mut report.skipped,
+            Some(current) => match restore_frame(current, &frame.bounds) {
+                Ok(()) => continue,
+                Err(error) => {
+                    log::warn!("Could not restore {}: {error}", frame.bundle_id);
+                    &mut report.failed
+                }
+            },
+        };
+        if !names.contains(&frame.app_name) {
+            names.push(frame.app_name.clone());
         }
     }
-    Ok(failed)
+    report
 }
 
 /// Brings a specific window to the foreground and focuses it.
