@@ -6,6 +6,7 @@ use std::ptr;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{msg_send, msg_send_id};
+use objc2_app_kit::{NSRunningApplication, NSWorkspace};
 use objc2_foundation::NSString;
 use tauri::Manager;
 
@@ -529,6 +530,22 @@ fn enumerate_windows(
             }
 
             if let Some(out) = frames.as_mut() {
+                // The standalone Android emulator is a QEMU process without a bundle.
+                // Its toolbar and transient notices are separate layer-zero windows.
+                if app_bundle_id.is_none()
+                    && bounds
+                        .as_ref()
+                        .is_some_and(|b| b.width >= 120. && b.height >= 120.)
+                {
+                    if let Some(device) =
+                        NSRunningApplication::runningApplicationWithProcessIdentifier(pid)
+                            .and_then(|app| running_avd(&app))
+                    {
+                        app_name = format!("Android Emulator ({device})");
+                        app_bundle_id = Some(format!("{AVD_PREFIX}{device}"));
+                        app_path = None;
+                    }
+                }
                 if let (Some(bounds), Some(bundle_id)) = (bounds, app_bundle_id) {
                     out.push(DesktopWindow {
                         id: format!("macos:{pid}:{wid}"),
@@ -583,6 +600,73 @@ fn enumerate_windows(
 
         Ok(results)
     }
+}
+
+const AVD_PREFIX: &str = "android-avd:";
+
+fn valid_device(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"_-.".contains(&c))
+}
+
+fn avd_name(args: &str) -> Option<&str> {
+    let mut words = args.split_whitespace();
+    while let Some(word) = words.next() {
+        if word == "-avd" {
+            return words.next().filter(|s| valid_device(s));
+        }
+        if let Some(name) = word.strip_prefix('@') {
+            return valid_device(name).then_some(name);
+        }
+    }
+    None
+}
+
+fn running_avd(app: &NSRunningApplication) -> Option<String> {
+    let exe = unsafe { app.executableURL()?.path()? }.to_string();
+    if !exe.contains("/emulator/qemu/darwin-") || !exe.contains("/qemu-system-") {
+        return None;
+    }
+    let pid = unsafe { app.processIdentifier() };
+    let output = std::process::Command::new("/bin/ps")
+        .args(["-ww", "-p", &pid.to_string(), "-o", "command="])
+        .output()
+        .ok()?;
+    avd_name(std::str::from_utf8(&output.stdout).ok()?).map(str::to_owned)
+}
+
+fn open_avd(name: &str) -> Result<(), AppError> {
+    if !valid_device(name) {
+        return Err(AppError::Validation("Invalid Android device name".into()));
+    }
+    unsafe {
+        let apps = NSWorkspace::sharedWorkspace().runningApplications();
+        for app in apps.iter() {
+            if running_avd(app).as_deref() == Some(name) {
+                app.unhide();
+                return Ok(());
+            }
+        }
+    }
+    let sdk = std::env::var_os("ANDROID_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| dirs::home_dir().map(|h| h.join("Library/Android/sdk")))
+        .filter(|p| p.is_absolute())
+        .ok_or_else(|| AppError::NotFound("Android SDK".into()))?;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(sdk.join("emulator/emulator"))
+        .args(["-avd", name])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| AppError::Platform(e.to_string()))?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
 }
 
 fn matches_app(saved: &DesktopWindow, current: &DesktopWindow) -> bool {
@@ -652,16 +736,56 @@ pub fn restore_desktop(
     launchers: &std::path::Path,
 ) -> Result<DesktopRestoreReport, AppError> {
     check_ax_permission()?;
-    restore_with_launch(
+    let report = restore_with_launch(
         &saved,
         capture_desktop()?,
         |frame| launch_snapshot_app(frame, launchers),
         capture_desktop,
-    )
+    )?;
+    for pid in other_app_pids(&saved, &capture_desktop()?, &report) {
+        unsafe {
+            if let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) {
+                if !app.hide() {
+                    log::warn!("Could not hide application {pid}");
+                }
+            }
+        }
+    }
+    Ok(report)
+}
+
+fn other_app_pids(
+    saved: &[DesktopWindow],
+    live: &[DesktopWindow],
+    report: &DesktopRestoreReport,
+) -> Vec<i32> {
+    if saved.is_empty() || !report.failed.is_empty() || !report.skipped.is_empty() {
+        return vec![];
+    }
+    let mut pids = Vec::new();
+    for frame in live {
+        if saved.iter().any(|s| matches_app(s, frame)) {
+            continue;
+        }
+        if let Some(pid) = frame
+            .id
+            .strip_prefix("macos:")
+            .and_then(|id| id.split_once(':'))
+            .and_then(|(pid, _)| pid.parse::<i32>().ok())
+        {
+            if pid > 0 && pid != std::process::id() as i32 && !pids.contains(&pid) {
+                pids.push(pid);
+            }
+        }
+    }
+    pids
 }
 
 fn launch_snapshot_app(frame: &DesktopWindow, launchers: &std::path::Path) -> Result<(), AppError> {
     let id = &frame.bundle_id;
+    if let Some(name) = id.strip_prefix(AVD_PREFIX) {
+        return open_avd(name);
+    }
     if id.is_empty()
         || id.starts_with(['.', '-'])
         || !id
@@ -734,7 +858,12 @@ fn restore_with_launch(
         }
     }
     // Share one readiness deadline across all launched apps.
-    for _ in 0..LAUNCH_MAX_ATTEMPTS {
+    let attempts = if pending.iter().any(|f| f.bundle_id.starts_with(AVD_PREFIX)) {
+        LAUNCH_MAX_ATTEMPTS * 4
+    } else {
+        LAUNCH_MAX_ATTEMPTS
+    };
+    for _ in 0..attempts {
         if pending.is_empty() {
             break;
         }

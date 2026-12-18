@@ -24,6 +24,10 @@ Allow Sherlock in **System Settings → Privacy & Security → Accessibility** s
 
 Sherlock reopens closed apps and waits for their windows. New layouts remember the app’s location; older ones use its bundle identifier. After a restart, Sherlock can place a single saved window when the app opens one window. It leaves ambiguous windows alone and reports apps that fail to open. It does not recreate documents or tabs.
 
+After a successful restore, Sherlock hides other visible apps. They keep running, and you can bring them back with **⌘Tab**. If any saved window fails or is ambiguous, Sherlock leaves other apps visible.
+
+Standalone Android emulators are saved by virtual device name. Sherlock reopens the device using the SDK in `ANDROID_HOME` or `~/Library/Android/sdk`.
+
 **Use presets:** Search for **Create App Layout**, name it (for example, `Coding`), and choose a position, display, and launch preference for each app. Try your editor on the left half and a browser on the right.
 
 Save, then search for `Coding` and press Return to apply it. In **Manage Window Layouts**, select the layout and press **⌘K** to edit it. Each layout targets one window per app. If an app can't be placed, Sherlock reports its name and continues with the others.
