@@ -1,13 +1,8 @@
 import { platform } from '@tauri-apps/plugin-os';
 import type { SystemActionId } from '../../lib/ipc/commands';
-import {
-  hideWindow,
-  setFocusLock,
-  showCameraPreview,
-  showWindow,
-  systemActionRun,
-} from '../../lib/ipc/commands';
+import { hideWindow, setFocusLock, showWindow, systemActionRun } from '../../lib/ipc/commands';
 import { feedbackService } from '../../services/feedback/feedbackService.svelte';
+import { viewManager } from '../../services/extension/viewManager.svelte';
 import { logService } from '../../services/log/logService';
 import type { BuiltinDispatchResult } from '../../services/extension/builtinDynamicDispatchers';
 import { systemActionSpecs } from './actions';
@@ -24,10 +19,9 @@ export async function dispatchSystemCommand(
 ): Promise<void | BuiltinDispatchResult> {
   const os = platform();
   if (os === 'macos' && dynamicId === 'camera') {
-    await hideWindow();
-    if (await showCameraPreview()) return;
-    await showWindow();
-    return { type: 'keep-open' };
+    const viewPath = 'system/CameraView';
+    viewManager.navigateToView(viewPath, { searchable: false });
+    return { type: 'view', viewPath };
   }
   const specs = systemActionSpecs(os);
   const spec = specs[dynamicId as SystemActionId];

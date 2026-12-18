@@ -7,7 +7,7 @@
 @end
 
 // Keep the preview entirely native. Only the preview layer consumes camera data.
-@interface SherlockMirror : NSPanel <NSWindowDelegate>
+@interface SherlockMirror : NSView
 @property(nonatomic, strong) SherlockCameraStart *startup;
 @property(nonatomic, strong) AVCaptureSession *session;
 @property(nonatomic, strong) NSTextField *status;
@@ -38,21 +38,10 @@ static NSString *const unavailable = @"Camera unavailable. Close the preview and
 @end
 
 @implementation SherlockMirror
-- (instancetype)init {
-    self = [super initWithContentRect:NSMakeRect(0, 0, 640, 360)
-                           styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-                                     NSWindowStyleMaskResizable
-                             backing:NSBackingStoreBuffered defer:NO];
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
     if (!self) return nil;
-    self.title = @"Sherlock · Camera";
-    self.delegate = self;
-    self.releasedWhenClosed = NO;
-    self.hidesOnDeactivate = NO;
-    self.level = NSFloatingWindowLevel;
-    self.contentMinSize = NSMakeSize(360, 210);
-    self.collectionBehavior = NSWindowCollectionBehaviorMoveToActiveSpace |
-                              NSWindowCollectionBehaviorFullScreenAuxiliary;
-    NSView *view = self.contentView;
+    NSView *view = self;
     view.wantsLayer = YES;
     view.layer.backgroundColor = NSColor.blackColor.CGColor;
     self.status = [NSTextField wrappingLabelWithString:@"Starting camera…"];
@@ -67,18 +56,20 @@ static NSString *const unavailable = @"Camera unavailable. Close the preview and
     ]];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(closeForHide:)
         name:NSApplicationWillHideNotification object:NSApp];
-    [self center];
     return self;
 }
 
-- (void)cancelOperation:(id)sender { [self close]; }
-- (void)closeForHide:(NSNotification *)note { [self close]; }
+- (void)visibilityChanged:(NSNotification *)note {
+    if (!self.window.visible) [self stopPreview];
+}
+- (void)closeForHide:(NSNotification *)note { [self stopPreview]; }
 
-- (void)windowWillClose:(NSNotification *)note {
+- (void)stopPreview {
     self.startup.cancelled = YES;
     [NSNotificationCenter.defaultCenter removeObserver:self];
-    mirror = nil;
     AVCaptureSession *session = self.session;
+    [self removeFromSuperview];
+    mirror = nil;
     if (session) dispatch_async(captureQueue, ^{ [session stopRunning]; });
 }
 
@@ -120,9 +111,9 @@ static NSString *const unavailable = @"Camera unavailable. Close the preview and
                 connection.automaticallyAdjustsVideoMirroring = NO;
                 connection.videoMirrored = YES;
             }
-            mirror.preview.frame = mirror.contentView.bounds;
+            mirror.preview.frame = mirror.bounds;
             mirror.preview.autoresizingMask = kCALayerWidthSizable | kCALayerHeightSizable;
-            [mirror.contentView.layer addSublayer:mirror.preview];
+            [mirror.layer addSublayer:mirror.preview];
             mirror.status.hidden = YES;
             [NSNotificationCenter.defaultCenter addObserver:mirror selector:@selector(cameraUnavailable:)
                 name:AVCaptureSessionRuntimeErrorNotification object:session];
@@ -137,22 +128,38 @@ static NSString *const unavailable = @"Camera unavailable. Close the preview and
 }
 @end
 
-void sherlock_show_camera(void) {
-    if (!captureQueue) captureQueue = dispatch_queue_create("sherlock.camera", DISPATCH_QUEUE_SERIAL);
-    [NSApp activateIgnoringOtherApps:YES];
-    if (mirror) {
-        [mirror makeKeyAndOrderFront:nil];
+void sherlock_show_camera(NSWindow *window, const double *frame) {
+    NSView *host = window.contentView;
+    if (!frame || !window.visible || !host || NSApp.hidden) {
+        [mirror stopPreview];
         return;
     }
-    SherlockMirror *panel = [SherlockMirror new];
-    mirror = panel;
-    [panel makeKeyAndOrderFront:nil];
+    NSRect bounds = host.bounds;
+    CGFloat top = host.isFlipped ? frame[1] : 1 - frame[1] - frame[3];
+    NSRect rect = NSIntersectionRect(bounds, NSMakeRect(
+        NSMinX(bounds) + frame[0] * NSWidth(bounds), NSMinY(bounds) + top * NSHeight(bounds),
+        frame[2] * NSWidth(bounds), frame[3] * NSHeight(bounds)));
+    if (NSIsEmptyRect(rect)) {
+        [mirror stopPreview];
+        return;
+    }
+    if (!captureQueue) captureQueue = dispatch_queue_create("sherlock.camera", DISPATCH_QUEUE_SERIAL);
+    if (mirror) {
+        mirror.frame = rect;
+        return;
+    }
+    mirror = [[SherlockMirror alloc] initWithFrame:rect];
+    [host addSubview:mirror positioned:NSWindowAbove relativeTo:nil];
+    [NSNotificationCenter.defaultCenter addObserver:mirror selector:@selector(visibilityChanged:)
+        name:NSWindowDidChangeOcclusionStateNotification object:window];
+    [NSNotificationCenter.defaultCenter addObserver:mirror selector:@selector(closeForHide:)
+        name:NSWindowWillCloseNotification object:window];
     if ([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo] == AVAuthorizationStatusNotDetermined) {
-        __weak SherlockMirror *pendingPanel = panel;
+        __weak SherlockMirror *pendingPreview = mirror;
         [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted) {
-            dispatch_async(dispatch_get_main_queue(), ^{ [pendingPanel startPreview]; });
+            dispatch_async(dispatch_get_main_queue(), ^{ [pendingPreview startPreview]; });
         }];
     } else {
-        [panel startPreview];
+        [mirror startPreview];
     }
 }

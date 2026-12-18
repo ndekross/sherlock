@@ -45,21 +45,37 @@ pub async fn system_action_run(
 
 /// Host-only: the webview never receives camera frames or a media stream.
 #[tauri::command]
-pub fn show_camera_preview(app: tauri::AppHandle) -> Result<(), AppError> {
+pub fn show_camera_preview(
+    window: tauri::WebviewWindow,
+    frame: Option<[f64; 4]>,
+) -> Result<(), AppError> {
     #[cfg(target_os = "macos")]
     {
         extern "C" {
-            fn sherlock_show_camera();
+            fn sherlock_show_camera(window: *mut std::ffi::c_void, frame: *const f64);
         }
-        app.run_on_main_thread(|| {
-            // SAFETY: camera.m takes no arguments and requires AppKit's main thread.
-            unsafe { sherlock_show_camera() }
-        })
-        .map_err(|e| AppError::Other(e.to_string()))
+        if window.label() != "main" {
+            return Err(AppError::Other("Camera requires the launcher".into()));
+        }
+        window
+            .clone()
+            .run_on_main_thread(move || {
+                if let Ok(native) = window.ns_window() {
+                    // SAFETY: AppKit receives the live launcher window on its main thread.
+                    // The optional four doubles are read synchronously, never retained.
+                    unsafe {
+                        sherlock_show_camera(
+                            native,
+                            frame.as_ref().map_or(std::ptr::null(), |f| f.as_ptr()),
+                        )
+                    }
+                }
+            })
+            .map_err(|e| AppError::Other(e.to_string()))
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = app;
+        let _ = (window, frame);
         Err(AppError::Other("Camera requires macOS".into()))
     }
 }

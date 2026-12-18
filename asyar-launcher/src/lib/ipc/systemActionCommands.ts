@@ -14,8 +14,10 @@ import type {
 /** Generated from Rust's `SystemAction` enum — see `../../bindings`. */
 export type SystemActionId = SystemAction;
 
-export function showCameraPreview(): Promise<boolean> {
-  return invokeSafeVoid('show_camera_preview');
+export function showCameraPreview(
+  frame: [number, number, number, number] | null,
+): Promise<boolean> {
+  return invokeSafeVoid('show_camera_preview', { frame });
 }
 
 /** Actions the current machine supports, in display order. */
