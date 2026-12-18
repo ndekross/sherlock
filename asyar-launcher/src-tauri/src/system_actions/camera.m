@@ -128,9 +128,14 @@ static NSString *const unavailable = @"Camera unavailable. Close the preview and
 }
 @end
 
+void sherlock_suspend_camera(void) {
+    if (NSThread.isMainThread) [mirror stopPreview];
+    else dispatch_async(dispatch_get_main_queue(), ^{ [mirror stopPreview]; });
+}
+
 void sherlock_show_camera(NSWindow *window, const double *frame) {
     NSView *host = window.contentView;
-    if (!frame || !window.visible || !host || NSApp.hidden) {
+    if (!frame || !window.visible || window.alphaValue <= 0 || !host || NSApp.hidden) {
         [mirror stopPreview];
         return;
     }
@@ -157,6 +162,7 @@ void sherlock_show_camera(NSWindow *window, const double *frame) {
     if ([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo] == AVAuthorizationStatusNotDetermined) {
         __weak SherlockMirror *pendingPreview = mirror;
         [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted) {
+            (void)granted; // Recheck current authorization on the main queue.
             dispatch_async(dispatch_get_main_queue(), ^{ [pendingPreview startPreview]; });
         }];
     } else {

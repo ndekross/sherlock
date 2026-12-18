@@ -171,6 +171,12 @@ pub fn is_key_window<R: Runtime>(window: &WebviewWindow<R>) -> bool {
 pub fn park_launcher_panel<R: Runtime>(window: &WebviewWindow<R>, panel: &Panel) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         set_window_alpha(window, 0.0);
+        // Parking keeps the panel ordered in and may leave its view mounted indefinitely.
+        extern "C" {
+            fn sherlock_suspend_camera();
+        }
+        // SAFETY: the native helper marshals AppKit work onto the main queue.
+        unsafe { sherlock_suspend_camera() };
         set_ignores_mouse_events(window, true);
         // No caret while parked: macOS anchors its "Write with Siri" button to a
         // focused text field even in an invisible window. The frontend
@@ -200,6 +206,7 @@ pub fn reveal_launcher_panel<R: Runtime>(window: &WebviewWindow<R>, panel: &Pane
         }));
         set_window_alpha(window, 1.0);
         reseat_first_responder(window);
+        crate::event_bridge::bridge_emit(window.app_handle(), "asyar:launcher-did-show", ());
     }));
 }
 
