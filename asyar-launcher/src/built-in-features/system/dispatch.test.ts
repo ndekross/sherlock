@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { platform } from '@tauri-apps/plugin-os';
 
 vi.mock('../../lib/ipc/commands', () => ({
   hideWindow: vi.fn(async () => {}),
   showWindow: vi.fn(async () => {}),
   setFocusLock: vi.fn(async () => {}),
   systemActionRun: vi.fn(async () => true),
+  showCameraPreview: vi.fn(async () => true),
 }));
 
 vi.mock('@tauri-apps/plugin-os', () => ({
@@ -25,6 +27,20 @@ import { logService } from '../../services/log/logService';
 import { dispatchSystemCommand } from './dispatch';
 
 describe('dispatchSystemCommand', () => {
+  it('dismisses the launcher before presenting the camera', async () => {
+    vi.mocked(platform).mockReturnValueOnce('macos');
+    await dispatchSystemCommand('camera');
+    expect(commands.hideWindow).toHaveBeenCalledBefore(vi.mocked(commands.showCameraPreview));
+    expect(commands.systemActionRun).not.toHaveBeenCalled();
+  });
+
+  it('returns to the launcher if the preview cannot open', async () => {
+    vi.mocked(platform).mockReturnValueOnce('macos');
+    vi.mocked(commands.showCameraPreview).mockResolvedValueOnce(false);
+    expect(await dispatchSystemCommand('camera')).toEqual({ type: 'keep-open' });
+    expect(commands.showWindow).toHaveBeenCalledOnce();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });

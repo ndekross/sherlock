@@ -19,6 +19,18 @@ import { logService } from '../../services/log/logService';
 import { registerSystemCommands, unregisterSystemCommands } from './manager';
 
 describe('system command registration', () => {
+  it('offers Camera only on macOS, independently of power actions', async () => {
+    vi.mocked(commands.systemActionsSupported).mockResolvedValue([]);
+    vi.mocked(platform).mockReturnValue('macos');
+    await registerSystemCommands();
+    expect(commands.replaceDynamicCommandsBuiltin).toHaveBeenLastCalledWith('system', [
+      expect.objectContaining({ id: 'camera', name: 'Camera', icon: 'icon:camera' }),
+    ]);
+    vi.mocked(platform).mockReturnValue('linux');
+    await registerSystemCommands();
+    expect(commands.replaceDynamicCommandsBuiltin).toHaveBeenLastCalledWith('system', []);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(platform).mockReturnValue('windows');
