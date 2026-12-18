@@ -105,7 +105,8 @@ static NSString *const unavailable = @"Camera unavailable. Close the preview and
             // Closing while permission or device discovery is pending cancels startup.
             if (mirror.session != session) return;
             mirror.preview = [AVCaptureVideoPreviewLayer layerWithSession:session];
-            mirror.preview.videoGravity = AVLayerVideoGravityResizeAspect;
+            mirror.preview.videoGravity = AVLayerVideoGravityResizeAspectFill;
+            mirror.preview.masksToBounds = YES;
             AVCaptureConnection *connection = mirror.preview.connection;
             if (connection.isVideoMirroringSupported) {
                 connection.automaticallyAdjustsVideoMirroring = NO;
