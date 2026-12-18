@@ -43,6 +43,27 @@ pub async fn system_action_run(
     spawn_blocking_result(move || state.run(action)).await?
 }
 
+/// Host-only: the webview never receives camera frames or a media stream.
+#[tauri::command]
+pub fn show_camera_preview(app: tauri::AppHandle) -> Result<(), AppError> {
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn sherlock_show_camera();
+        }
+        app.run_on_main_thread(|| {
+            // SAFETY: camera.m takes no arguments and requires AppKit's main thread.
+            unsafe { sherlock_show_camera() }
+        })
+        .map_err(|e| AppError::Other(e.to_string()))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        Err(AppError::Other("Camera requires macOS".into()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::spawn_blocking_result;

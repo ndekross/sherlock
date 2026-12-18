@@ -417,6 +417,7 @@ macro_rules! system_commands {
                 $crate::commands::power_release,
                 $crate::commands::power_list,
                 $crate::commands::system_actions_supported,
+                $crate::commands::show_camera_preview,
                 $crate::commands::system_action_run,
                 $crate::commands::open_settings_pane,
                 $crate::commands::system_events_subscribe,

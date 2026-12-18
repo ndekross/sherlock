@@ -2051,6 +2051,8 @@
     "system": {
       "sleep": "睡眠",
       "sleep_desc": "讓電腦進入睡眠",
+      "camera": "相機",
+      "camera_desc": "透過即時鏡像預覽檢查儀容",
       "hibernate": "休眠",
       "hibernate_desc": "讓電腦休眠",
       "lock": "鎖定螢幕",

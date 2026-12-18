@@ -2051,6 +2051,8 @@
     "system": {
       "sleep": "睡眠",
       "sleep_desc": "让电脑进入睡眠",
+      "camera": "相机",
+      "camera_desc": "通过实时镜像预览检查仪容",
       "hibernate": "休眠",
       "hibernate_desc": "让电脑休眠",
       "lock": "锁定屏幕",

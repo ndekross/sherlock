@@ -2051,6 +2051,8 @@
     "system": {
       "sleep": "Sleep",
       "sleep_desc": "Put the computer to sleep",
+      "camera": "Camera",
+      "camera_desc": "Check your appearance in a live mirrored preview",
       "hibernate": "Hibernate",
       "hibernate_desc": "Hibernate the computer",
       "lock": "Lock Screen",

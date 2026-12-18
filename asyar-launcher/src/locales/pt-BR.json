@@ -2051,6 +2051,8 @@
     "system": {
       "sleep": "Suspender",
       "sleep_desc": "Colocar o computador em repouso",
+      "camera": "Câmera",
+      "camera_desc": "Confira sua aparência ao vivo em modo espelho",
       "hibernate": "Hibernar",
       "hibernate_desc": "Hibernar o computador",
       "lock": "Bloquear tela",

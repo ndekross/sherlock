@@ -1,6 +1,12 @@
 import { platform } from '@tauri-apps/plugin-os';
 import type { SystemActionId } from '../../lib/ipc/commands';
-import { hideWindow, setFocusLock, showWindow, systemActionRun } from '../../lib/ipc/commands';
+import {
+  hideWindow,
+  setFocusLock,
+  showCameraPreview,
+  showWindow,
+  systemActionRun,
+} from '../../lib/ipc/commands';
 import { feedbackService } from '../../services/feedback/feedbackService.svelte';
 import { logService } from '../../services/log/logService';
 import type { BuiltinDispatchResult } from '../../services/extension/builtinDynamicDispatchers';
@@ -16,7 +22,14 @@ import { systemActionSpecs } from './actions';
 export async function dispatchSystemCommand(
   dynamicId: string,
 ): Promise<void | BuiltinDispatchResult> {
-  const specs = systemActionSpecs(platform());
+  const os = platform();
+  if (os === 'macos' && dynamicId === 'camera') {
+    await hideWindow();
+    if (await showCameraPreview()) return;
+    await showWindow();
+    return { type: 'keep-open' };
+  }
+  const specs = systemActionSpecs(os);
   const spec = specs[dynamicId as SystemActionId];
   if (!spec) {
     logService.warn(`[system] unknown system command: ${dynamicId}`);

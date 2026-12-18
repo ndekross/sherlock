@@ -23,6 +23,15 @@ fn main() {
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rustc-link-lib=framework=Vision");
+        println!("cargo:rerun-if-changed=src/system_actions/camera.m");
+        cc::Build::new()
+            .file("src/system_actions/camera.m")
+            .flag("-fobjc-arc")
+            .flag("-fblocks")
+            .compile("sherlock_camera");
+        for framework in ["AVFoundation", "AppKit", "QuartzCore"] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
     }
     let features_source_dir = base_dir.join("../src/built-in-features");
     let staging_dir = base_dir.join("built-in-features");

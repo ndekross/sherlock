@@ -200,6 +200,7 @@ dependencies = [
  "bip39",
  "block2 0.5.1",
  "cbc",
+ "cc",
  "chrono",
  "chrono-tz",
  "core-foundation 0.10.1",

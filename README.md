@@ -16,6 +16,10 @@ pnpm --dir asyar-launcher exec tauri build --bundles app &&
   open "$HOME/Applications/Sherlock.app"
 ```
 
+## Camera on macOS
+
+Search for **Camera** and press Return to open a floating mirror. Allow camera access on first use. Press **Esc** with the preview focused or click its close button to stop the camera. Sherlock uses the default video device, leaves the microphone off and saves no images or recordings.
+
 ## App layouts on macOS
 
 Allow Sherlock in **System Settings → Privacy & Security → Accessibility** so it can move windows.

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Sherlock uses your camera for a live mirror preview. No photos or video are saved.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Sherlock reads what is playing and controls playback in media apps such as Music and Spotify when an extension you approve asks it to.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>

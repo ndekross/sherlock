@@ -58,6 +58,7 @@ name = "asyar_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+cc = "1"
 tauri-build = { version = "2.7.3", features = [] }
 semver = "1"
 serde_json = "1"

@@ -2051,6 +2051,8 @@
     "system": {
       "sleep": "Veille",
       "sleep_desc": "Mettre l'ordinateur en veille",
+      "camera": "Caméra",
+      "camera_desc": "Vérifier votre apparence en direct en mode miroir",
       "hibernate": "Veille prolongée",
       "hibernate_desc": "Mettre l'ordinateur en veille prolongée",
       "lock": "Verrouiller l'écran",

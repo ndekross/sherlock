@@ -2,6 +2,7 @@ import { platform } from '@tauri-apps/plugin-os';
 import { replaceDynamicCommandsBuiltin, systemActionsSupported } from '../../lib/ipc/commands';
 import { logService } from '../../services/log/logService';
 import { systemActionSpecs } from './actions';
+import { t } from '../../services/i18n';
 
 export const SYSTEM_EXTENSION_ID = 'system';
 
@@ -14,7 +15,8 @@ export const SYSTEM_EXTENSION_ID = 'system';
  */
 export async function registerSystemCommands(): Promise<void> {
   const supported = await systemActionsSupported();
-  const specs = systemActionSpecs(platform());
+  const os = platform();
+  const specs = systemActionSpecs(os);
   const regs = supported
     .map((id) => specs[id])
     .filter((spec) => spec !== undefined)
@@ -25,7 +27,16 @@ export async function registerSystemCommands(): Promise<void> {
       icon: spec.icon,
     }));
   try {
-    await replaceDynamicCommandsBuiltin(SYSTEM_EXTENSION_ID, regs);
+    const camera = {
+      id: 'camera',
+      name: t('features.system.camera'),
+      description: t('features.system.camera_desc'),
+      icon: 'icon:camera',
+    };
+    await replaceDynamicCommandsBuiltin(
+      SYSTEM_EXTENSION_ID,
+      os === 'macos' ? [...regs, camera] : regs,
+    );
   } catch (err) {
     logService.error(`[system] failed to register system commands: ${err}`);
   }
