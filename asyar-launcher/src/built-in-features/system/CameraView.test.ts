@@ -1,10 +1,24 @@
 /** @vitest-environment jsdom */
 import { render } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { showCameraPreview } from '../../lib/ipc/systemActionCommands';
 import CameraView from './CameraView.svelte';
 
 const events = vi.hoisted(() => new Map<string, () => void>());
+type Action = { id: string; title: string; execute: () => Promise<void> };
+const actions = vi.hoisted(() => new Map<string, Action>());
+const run = vi.hoisted(() => vi.fn(async (_action: string) => 0));
+vi.mock('../../services/action/actionService.svelte', () => ({
+  actionService: {
+    registerAction: (action: Action) => actions.set(action.id, action),
+    unregisterAction: (id: string) => actions.delete(id),
+  },
+}));
+vi.mock('../../services/i18n', () => ({ t: (key: string) => key }));
+vi.mock('../../services/feedback/feedbackService.svelte', () => ({
+  feedbackService: { showHUD: vi.fn() },
+}));
 vi.mock('../../lib/ipc/bridgeEvents', () => ({
   appListen: async (event: string, handler: () => void) => {
     events.set(event, handler);
@@ -14,11 +28,42 @@ vi.mock('../../lib/ipc/bridgeEvents', () => ({
 
 vi.mock('../../lib/ipc/systemActionCommands', () => ({
   showCameraPreview: vi.fn(async () => true),
+  cameraAction: run,
 }));
 
 afterEach(() => {
+  vi.clearAllMocks();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it('offers camera actions only while mounted and tracks recording and light state', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const { unmount } = render(CameraView);
+  expect(actions.size).toBe(4);
+  await actions.get('camera:photo')!.execute();
+  expect(run).toHaveBeenLastCalledWith('photo');
+  run.mockResolvedValueOnce(1);
+  await actions.get('camera:video')!.execute();
+  expect(run).toHaveBeenLastCalledWith('start');
+  await tick();
+  expect(actions.get('camera:video')?.title).toContain('camera_stop');
+  await actions.get('camera:video')!.execute();
+  expect(run).toHaveBeenLastCalledWith('stop');
+  run.mockResolvedValueOnce(2);
+  await actions.get('camera:light')!.execute();
+  await tick();
+  expect(actions.get('camera:light')?.title).toContain('camera_light_off');
+  await actions.get('camera:folder')!.execute();
+  expect(run).toHaveBeenLastCalledWith('folder');
+  unmount();
+  expect(actions.size).toBe(0);
 });
 
 it('repositions the mirror on reveal without a resize and releases it on back', async () => {
