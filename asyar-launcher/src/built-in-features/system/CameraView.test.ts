@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { fromStore, writable } from 'svelte/store';
 import { afterEach, expect, it, vi } from 'vitest';
 import { showCameraPreview } from '../../lib/ipc/systemActionCommands';
 import CameraView from './CameraView.svelte';
@@ -37,6 +38,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it('conceals the native layer only while the action panel is open', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const open = writable(false);
+  const panel = fromStore(open);
+  const { unmount } = render(CameraView, {
+    context: new Map([['launcher:action-panel-open', () => panel.current]]),
+  });
+  expect(run).not.toHaveBeenCalled();
+  open.set(true);
+  await tick();
+  expect(run).toHaveBeenLastCalledWith('conceal');
+  open.set(false);
+  await tick();
+  expect(run).toHaveBeenLastCalledWith('reveal');
+  unmount();
+});
+
 it('offers camera actions only while mounted and tracks recording and light state', async () => {
   vi.stubGlobal(
     'ResizeObserver',
@@ -64,6 +88,30 @@ it('offers camera actions only while mounted and tracks recording and light stat
   expect(run).toHaveBeenLastCalledWith('folder');
   unmount();
   expect(actions.size).toBe(0);
+});
+
+it('shows capture failures and ignores stale replies after a newer action', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const { queryByRole, unmount } = render(CameraView);
+  let resolvePhoto!: (flags: number) => void;
+  run.mockImplementationOnce(() => new Promise<number>((resolve) => (resolvePhoto = resolve)));
+  const photo = actions.get('camera:photo')!.execute();
+  run.mockResolvedValueOnce(4);
+  await actions.get('camera:video')!.execute();
+  resolvePhoto(0);
+  await photo;
+  await tick();
+  expect(queryByRole('alert')?.textContent).toContain('camera_error');
+  await actions.get('camera:folder')!.execute();
+  await tick();
+  expect(queryByRole('alert')).toBeNull();
+  unmount();
 });
 
 it('repositions the mirror on reveal without a resize and releases it on back', async () => {

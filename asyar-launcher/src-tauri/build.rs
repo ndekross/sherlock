@@ -24,6 +24,7 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rustc-link-lib=framework=Vision");
         println!("cargo:rerun-if-changed=src/system_actions/camera.m");
+        println!("cargo:rerun-if-changed=src/system_actions/camera.h");
         cc::Build::new()
             .file("src/system_actions/camera.m")
             .flag("-fobjc-arc")

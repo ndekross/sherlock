@@ -80,6 +80,30 @@ pub fn show_camera_preview(
     }
 }
 
+/// Only the launcher may control its mounted native camera. No paths or media cross IPC.
+#[tauri::command]
+pub async fn camera_action(window: tauri::WebviewWindow, action: u32) -> Result<u32, AppError> {
+    if window.label() != "main" || action > 7 {
+        return Err(AppError::Other("Invalid camera action".into()));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn sherlock_camera_action(action: u32) -> u32;
+        }
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        window
+            .run_on_main_thread(move || {
+                // SAFETY: validated action, AppKit main thread, scalar values only.
+                let _ = tx.send(unsafe { sherlock_camera_action(action) });
+            })
+            .map_err(|e| AppError::Other(e.to_string()))?;
+        rx.await.map_err(|e| AppError::Other(e.to_string()))
+    }
+    #[cfg(not(target_os = "macos"))]
+    Err(AppError::Other("Camera requires macOS".into()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::spawn_blocking_result;

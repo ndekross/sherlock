@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, setContext, tick } from 'svelte';
   import { LauncherController } from '../lib/launcher/launcherController.svelte';
   import ExtensionViewContainer from '../components/extension/ExtensionViewContainer.svelte';
   import WorkerIframes from '../components/extension/WorkerIframes.svelte';
@@ -61,6 +61,7 @@
   let shellContentEl = $state<HTMLDivElement | null>(null);
   let bottomActionBarInstance = $state<ReturnType<typeof BottomActionBar>>();
   let isActionPanelOpen = $state(false);
+  setContext('launcher:action-panel-open', () => isActionPanelOpen);
   // Bound by SearchHeader when the accessory dropdown is rendered. Task 15
   // (⌘P) reads this through getAccessoryRef in the keyboard chain so the
   // shortcut works regardless of which element currently has focus.

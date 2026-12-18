@@ -14,6 +14,20 @@ import type {
 /** Generated from Rust's `SystemAction` enum — see `../../bindings`. */
 export type SystemActionId = SystemAction;
 
+const cameraActions = {
+  state: 0,
+  photo: 1,
+  start: 2,
+  stop: 3,
+  folder: 4,
+  light: 5,
+  conceal: 6,
+  reveal: 7,
+} as const;
+export function cameraAction(action: keyof typeof cameraActions): Promise<number> {
+  return invokeSafe<number>('camera_action', { action: cameraActions[action] });
+}
+
 export function showCameraPreview(
   frame: [number, number, number, number] | null,
 ): Promise<boolean> {
