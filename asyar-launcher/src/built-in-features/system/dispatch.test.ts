@@ -8,6 +8,10 @@ vi.mock('../../lib/ipc/commands', () => ({
   systemActionRun: vi.fn(async () => true),
   showCameraPreview: vi.fn(async () => true),
 }));
+vi.mock('../../services/extension/viewManager.svelte', () => ({
+  viewManager: { navigateToView: vi.fn() },
+}));
+import { viewManager } from '../../services/extension/viewManager.svelte';
 
 vi.mock('@tauri-apps/plugin-os', () => ({
   platform: vi.fn(() => 'windows'),
@@ -27,18 +31,16 @@ import { logService } from '../../services/log/logService';
 import { dispatchSystemCommand } from './dispatch';
 
 describe('dispatchSystemCommand', () => {
-  it('dismisses the launcher before presenting the camera', async () => {
+  it('opens Camera inside the launcher without dismissing it', async () => {
     vi.mocked(platform).mockReturnValueOnce('macos');
-    await dispatchSystemCommand('camera');
-    expect(commands.hideWindow).toHaveBeenCalledBefore(vi.mocked(commands.showCameraPreview));
+    const viewPath = 'system/CameraView';
+    expect(await dispatchSystemCommand('camera')).toEqual({ type: 'view', viewPath });
+    expect(viewManager.navigateToView).toHaveBeenCalledWith(
+      viewPath,
+      expect.objectContaining({ searchable: false }),
+    );
+    expect(commands.hideWindow).not.toHaveBeenCalled();
     expect(commands.systemActionRun).not.toHaveBeenCalled();
-  });
-
-  it('returns to the launcher if the preview cannot open', async () => {
-    vi.mocked(platform).mockReturnValueOnce('macos');
-    vi.mocked(commands.showCameraPreview).mockResolvedValueOnce(false);
-    expect(await dispatchSystemCommand('camera')).toEqual({ type: 'keep-open' });
-    expect(commands.showWindow).toHaveBeenCalledOnce();
   });
 
   beforeEach(() => {
