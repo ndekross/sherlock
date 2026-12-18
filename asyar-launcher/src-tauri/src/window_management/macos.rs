@@ -1146,6 +1146,34 @@ pub fn place_app_window_with_monitors(
 #[cfg(test)]
 mod tests {
     #[test]
+    fn snapshot_emulator_identifies_device_and_ignores_untrusted_arguments() {
+        assert_eq!(
+            avd_name("-avd Pixel_10_Pro_XL -no-snapshot"),
+            Some("Pixel_10_Pro_XL")
+        );
+        assert_eq!(avd_name("@Small_Phone"), Some("Small_Phone"));
+        assert_eq!(avd_name("-avd ../../bad"), None);
+        assert_eq!(avd_name("-avd -wipe-data"), None);
+    }
+
+    #[test]
+    fn snapshot_hide_only_other_visible_apps_after_success() {
+        let frame: DesktopWindow = serde_json::from_str(r#"{"id":"macos:1:1","appName":"Editor","bundleId":"org.editor","bounds":{"x":0,"y":0,"width":800,"height":600}}"#).unwrap();
+        let other = DesktopWindow {
+            id: "macos:2:1".into(),
+            bundle_id: "org.other".into(),
+            ..frame.clone()
+        };
+        let live = [frame.clone(), other.clone(), other];
+        let saved = std::slice::from_ref(&frame);
+        let mut report = DesktopRestoreReport::default();
+        assert_eq!(other_app_pids(saved, &live, &report), vec![2]);
+        assert!(other_app_pids(&[], &live, &report).is_empty());
+        report.failed.push("Editor".into());
+        assert!(other_app_pids(saved, &live, &report).is_empty());
+    }
+
+    #[test]
     fn snapshot_distinguishes_app_copies_and_rejects_invalid_launch_targets() {
         let mut frame: DesktopWindow = serde_json::from_str(r#"{"id":"macos:1:1","appName":"Editor","bundleId":"org.editor","appPath":"/Applications/Editor.app","bounds":{"x":0,"y":0,"width":800,"height":600}}"#).unwrap();
         let other = DesktopWindow {
