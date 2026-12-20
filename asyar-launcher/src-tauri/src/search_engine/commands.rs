@@ -873,4 +873,161 @@ mod tests {
         let listed = alias_state.list_all().unwrap();
         assert!(listed.is_empty());
     }
+
+    // --- Docker built-in registration/search integration regressions ---
+    //
+    // These cover the Rust half of the production chain: the authoritative
+    // built-in registry (`get_builtin_records`) -> lifecycle enabled-state
+    // application (`apply_enabled_map`) -> the production command-index
+    // entry (`sync_command_index_internal_with_aliases`, the same function
+    // the `sync_command_index` Tauri command invokes) -> `SearchState::
+    // search`. The Docker bug was that the registry omitted the feature, so
+    // nothing downstream ever saw it; manifest and frontend inclusion alone
+    // did not make it discoverable.
+    //
+    // The frontend half — `ExtensionLoader.syncCommandIndex` transforming
+    // manifest commands into the `CommandSyncInput` wire shape, and
+    // `registerCommandHandlersFromManifests` + the real DockerExtension
+    // activating them — is pinned by the real-path integration test
+    // `src/built-in-features/docker/registration.test.ts`, which drives the
+    // real loader and real module against the real manifest. These Rust
+    // tests must NOT re-implement that transform: the fixtures below are
+    // the IPC wire contract itself, deserialized through serde exactly as
+    // the Tauri command receives them, and the frontend test guarantees
+    // the transform produces that same payload.
+
+    /// The exact `CommandSyncInput` wire payload the frontend produces for
+    /// the docker built-in via `ExtensionLoader.syncCommandIndex` (shape
+    /// pinned by `registration.test.ts`). Deserialized through serde, the
+    /// same path the `sync_command_index` Tauri command takes over IPC.
+    fn docker_sync_payload() -> Vec<CommandSyncInput> {
+        let json = serde_json::json!([
+            {
+                "id": "cmd_docker_containers",
+                "name": "Docker Containers",
+                "extension": "docker",
+                "extensionName": "Docker",
+                "trigger": "docker containers running list stop logs",
+                "type": "view",
+                "icon": "assets/icon.png"
+            },
+            {
+                "id": "cmd_docker_desktop",
+                "name": "Open Docker Desktop",
+                "extension": "docker",
+                "extensionName": "Docker",
+                "trigger": "open docker desktop start launch",
+                "type": "background",
+                "icon": "assets/icon.png"
+            }
+        ]);
+        serde_json::from_value(json)
+            .expect("docker wire payload must deserialize into CommandSyncInput")
+    }
+
+    #[test]
+    fn docker_builtin_commands_are_indexed_and_reachable_from_root_search() {
+        use crate::extensions::discovery::get_builtin_records;
+        use crate::extensions::lifecycle::apply_enabled_map;
+
+        // 1. Production discovery: the static registry must contain docker.
+        //    This is the assertion that fails pre-fix: without the registry
+        //    entry, `discover_all()` never emits docker, the frontend never
+        //    loads it, and its commands never reach the search index.
+        let mut records = get_builtin_records();
+        assert!(
+            records.iter().any(|r| r.manifest.id == "docker"),
+            "docker built-in missing from get_builtin_records(): it would never be \
+             discoverable, loadable or searchable"
+        );
+
+        // 2. Lifecycle: with no stored preference the feature defaults to
+        //    enabled (regression guard for "enabled unless explicitly
+        //    disabled"). Daemon unavailability is irrelevant here: command
+        //    registration is manifest-driven and the Docker service probes
+        //    the daemon at runtime without erroring.
+        apply_enabled_map(&mut records, &serde_json::Map::new());
+        let docker = records
+            .iter()
+            .find(|r| r.manifest.id == "docker")
+            .expect("docker record must exist after the registry assertion");
+        assert!(
+            docker.enabled,
+            "docker must be enabled by default when no preference is stored"
+        );
+
+        // 3. Production command indexing: the exact wire payload the
+        //    frontend sends, through the same entry point the Tauri command
+        //    uses (alias pruning included).
+        let state = make_test_state();
+        let alias_state = crate::aliases::AliasState::new_for_test();
+        let result = sync_command_index_internal_with_aliases(
+            docker_sync_payload(),
+            &state,
+            Some(&alias_state),
+        )
+        .unwrap();
+        assert_eq!(result.added, 2, "both docker commands must be indexed");
+
+        // 4. Root search must surface both commands.
+        let results = state.search("docker").unwrap();
+        let ids: Vec<&str> = results.iter().map(|r| r.object_id.as_str()).collect();
+        assert!(
+            ids.contains(&"cmd_docker_containers"),
+            "root search 'docker' must return 'Docker Containers' (got {ids:?})"
+        );
+        assert!(
+            ids.contains(&"cmd_docker_desktop"),
+            "root search 'docker' must return 'Open Docker Desktop' (got {ids:?})"
+        );
+    }
+
+    #[test]
+    fn docker_builtin_explicit_disable_preference_is_respected() {
+        use crate::extensions::discovery::get_builtin_records;
+        use crate::extensions::lifecycle::apply_enabled_map;
+
+        // An explicit `false` preference must disable the feature; the
+        // frontend's `loadBuiltInFeatures` then skips the record (pinned by
+        // `registration.test.ts`), so its commands leave the sync payload
+        // and the index diff removes them.
+        let mut records = get_builtin_records();
+        let mut map = serde_json::Map::new();
+        map.insert("docker".to_string(), serde_json::json!(false));
+        apply_enabled_map(&mut records, &map);
+
+        let docker = records
+            .iter()
+            .find(|r| r.manifest.id == "docker")
+            .expect("docker record must exist to carry the preference");
+        assert!(
+            !docker.enabled,
+            "explicit disabled preference must be respected for docker"
+        );
+
+        // Index the enabled wire payload first, then model the post-disable
+        // sync: docker commands absent because the loader skipped the
+        // disabled feature.
+        let state = make_test_state();
+        let alias_state = crate::aliases::AliasState::new_for_test();
+        sync_command_index_internal_with_aliases(docker_sync_payload(), &state, Some(&alias_state))
+            .unwrap();
+
+        let result =
+            sync_command_index_internal_with_aliases(Vec::new(), &state, Some(&alias_state))
+                .unwrap();
+        assert_eq!(
+            result.removed, 2,
+            "disabling docker must remove both of its commands from the index"
+        );
+
+        let results = state.search("docker").unwrap();
+        assert!(
+            !results
+                .iter()
+                .any(|r| r.object_id.starts_with("cmd_docker_")),
+            "disabled docker commands must not be searchable (got {:?})",
+            results.iter().map(|r| &r.object_id).collect::<Vec<_>>()
+        );
+    }
 }

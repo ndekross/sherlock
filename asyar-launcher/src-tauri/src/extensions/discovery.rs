@@ -630,6 +630,10 @@ pub fn get_builtin_records() -> Vec<ExtensionRecord> {
                     include_str!("../../../src/built-in-features/create-extension/manifest.json"),
                 ),
                 (
+                    "docker",
+                    include_str!("../../../src/built-in-features/docker/manifest.json"),
+                ),
+                (
                     "feedback",
                     include_str!("../../../src/built-in-features/feedback/manifest.json"),
                 ),
@@ -2662,7 +2666,7 @@ mod manifest_schema_tests {
     #[test]
     fn test_get_builtin_records_statically_compiled() {
         let records = get_builtin_records();
-        assert_eq!(records.len(), 25, "expected 25 built-in feature records");
+        assert_eq!(records.len(), 26, "expected 26 built-in feature records");
         for record in &records {
             assert!(
                 record.is_built_in,
@@ -2682,6 +2686,123 @@ mod manifest_schema_tests {
                     record.manifest.id
                 );
             }
+        }
+    }
+
+    /// Regression for the Docker built-in invisibility bug: a built-in that
+    /// ships a manifest and a frontend module but is absent from the static
+    /// registry in [`get_builtin_records`] never reaches `discover_all()`, so
+    /// the frontend loader never registers it and its commands are never
+    /// synced into the search index. Manifest inclusion alone does not make
+    /// a feature discoverable — the Rust static registry is the gate.
+    #[test]
+    fn docker_builtin_is_statically_registered_with_both_commands() {
+        let records = get_builtin_records();
+        let docker = records.iter().find(|r| r.manifest.id == "docker").expect(
+            "docker built-in must be present in the authoritative static registry \
+                 (get_builtin_records); without it discovery, search and settings never see it",
+        );
+
+        assert!(docker.is_built_in, "docker record must be flagged built-in");
+        assert!(
+            docker.enabled,
+            "docker must default to enabled unless the user explicitly disabled it"
+        );
+        assert!(
+            docker.disableable,
+            "docker is an optional built-in and must be disableable"
+        );
+        assert_eq!(
+            docker.manifest.searchable,
+            Some(true),
+            "docker must be searchable"
+        );
+        assert!(
+            super::is_platform_compatible(docker.manifest.platforms.as_deref()),
+            "docker must be compatible with the current platform"
+        );
+
+        let containers = docker
+            .manifest
+            .commands
+            .iter()
+            .find(|c| c.id == "containers")
+            .expect("docker manifest must declare the 'containers' command");
+        assert_eq!(
+            containers.mode.as_deref(),
+            Some(COMMAND_MODE_VIEW),
+            "'containers' must be a view command"
+        );
+        assert_eq!(
+            containers.component.as_deref(),
+            Some("DockerView"),
+            "'containers' must resolve the inline DockerView component"
+        );
+
+        let desktop = docker
+            .manifest
+            .commands
+            .iter()
+            .find(|c| c.id == "desktop")
+            .expect("docker manifest must declare the 'desktop' command");
+        assert_eq!(
+            desktop.mode.as_deref(),
+            Some(COMMAND_MODE_BACKGROUND),
+            "'desktop' must be a background command"
+        );
+
+        assert_eq!(
+            docker.manifest.first_view_component(),
+            Some("DockerView"),
+            "opening Docker without a command must resolve DockerView"
+        );
+    }
+
+    /// Drift guard: every built-in feature directory that ships a
+    /// manifest.json must appear in the static registry compiled by
+    /// [`get_builtin_records`]. A directory omitted from that list is
+    /// invisible to discovery, search and settings even though its frontend
+    /// module and packaged assets are bundled — exactly the Docker bug.
+    /// Directories without a manifest (e.g. `aliases`) are not
+    /// manifest-bearing built-ins and are not required here.
+    #[test]
+    fn every_manifest_bearing_builtin_directory_is_statically_registered() {
+        let builtin_root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/built-in-features");
+        if !builtin_root.exists() {
+            // Running outside the workspace (e.g. from a tarball). Skip.
+            return;
+        }
+
+        let mut bundled_ids: Vec<String> = Vec::new();
+        for entry in std::fs::read_dir(&builtin_root).unwrap().flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let manifest_path = path.join("manifest.json");
+            if !manifest_path.exists() {
+                continue;
+            }
+            let manifest: ExtensionManifest =
+                serde_json::from_str(&std::fs::read_to_string(&manifest_path).unwrap())
+                    .unwrap_or_else(|error| {
+                        panic!("manifest at {manifest_path:?} failed parsing: {error}")
+                    });
+            bundled_ids.push(manifest.id);
+        }
+
+        let registered: HashSet<String> = get_builtin_records()
+            .into_iter()
+            .map(|r| r.manifest.id)
+            .collect();
+
+        for id in bundled_ids {
+            assert!(
+                registered.contains(&id),
+                "built-in feature '{id}' ships a manifest but is missing from the static \
+                 registry in get_builtin_records(); it would never be discoverable"
+            );
         }
     }
 
