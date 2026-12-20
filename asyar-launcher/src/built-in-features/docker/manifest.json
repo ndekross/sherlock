@@ -1,0 +1,31 @@
+{
+  "id": "docker",
+  "name": "Docker",
+  "version": "1.0.0",
+  "lifecycle": {
+    "disableable": true
+  },
+  "description": "List containers, tail logs, and gracefully stop containers with the local Docker CLI",
+  "type": "extension",
+  "searchable": true,
+  "icon": "assets/icon.png",
+  "permissions": [],
+  "commands": [
+    {
+      "id": "containers",
+      "name": "Docker Containers",
+      "description": "List running containers, tail logs, and stop containers",
+      "trigger": "docker containers running list stop logs",
+      "icon": "assets/icon.png",
+      "mode": "view",
+      "component": "DockerView"
+    },
+    {
+      "id": "desktop",
+      "name": "Open Docker Desktop",
+      "description": "Launch or activate Docker Desktop",
+      "trigger": "open docker desktop start launch",
+      "mode": "background"
+    }
+  ]
+}

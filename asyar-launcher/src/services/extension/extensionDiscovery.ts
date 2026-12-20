@@ -11,6 +11,7 @@ export const BUILT_IN_FEATURE_IDS = new Set<string>([
   'calculator',
   'clipboard-history',
   'create-extension',
+  'docker',
   'feedback',
   'file-search',
   'help',

@@ -2123,6 +2123,27 @@
       "copy_url_desc": "將網址複製到剪貼簿",
       "copied": "已複製網址",
       "open_failed": "無法開啟 {url}"
+    },
+    "docker": {
+      "refresh": "重新整理",
+      "refresh_desc": "重新整理 Docker 狀態、執行中的容器與已展開的記錄",
+      "stop_container": "停止容器",
+      "stop_container_desc": "優雅地停止選取的容器",
+      "stop_title": "停止容器？",
+      "stop_confirm": "這將優雅地停止「{name}」（{id}）。Docker 會發送 SIGTERM，若容器未及時結束則升級為 SIGKILL。",
+      "stop_confirm_button": "停止容器",
+      "stop_success": "已停止「{name}」",
+      "stop_failed": "無法停止容器：{error}",
+      "stop_failed_generic": "無法停止該容器。",
+      "desktop_opened": "正在開啟 Docker Desktop…",
+      "desktop_failed": "無法開啟 Docker Desktop：{error}",
+      "desktop_failed_generic": "無法開啟 Docker Desktop。",
+      "cli_missing": "未找到 Docker CLI",
+      "daemon_offline": "Docker 常駐程式未運行",
+      "no_containers": "沒有執行中的容器",
+      "load_failed": "無法列出容器",
+      "logs_loading": "正在載入記錄…",
+      "logs_truncated": "記錄輸出已截斷"
     }
   },
   "common": {

@@ -482,6 +482,25 @@ macro_rules! system_commands {
     };
 }
 
+/// Host-only commands for the `docker` built-in feature. Deliberately NOT
+/// mapped in the `asyar:api:*` permission table: the Docker CLI must never
+/// be reachable from extension workers.
+#[macro_export]
+macro_rules! docker_commands {
+    (@chain ($($rest:tt)*) ($($acc:path),* $(,)?)) => {
+        $crate::compose_handlers!(
+            @chain ($($rest)*) (
+                $($acc,)*
+                $crate::commands::docker_status,
+                $crate::commands::docker_list_containers,
+                $crate::commands::docker_logs,
+                $crate::commands::docker_stop,
+                $crate::commands::docker_open_desktop,
+            )
+        )
+    };
+}
+
 #[macro_export]
 macro_rules! ai_commands {
     (@chain ($($rest:tt)*) ($($acc:path),* $(,)?)) => {

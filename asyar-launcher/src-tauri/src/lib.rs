@@ -188,6 +188,7 @@ pub mod commands;
 pub mod crypto;
 pub mod deeplink;
 pub mod diagnostics;
+pub mod docker;
 pub mod error;
 pub mod event_bridge;
 pub mod event_hub;
@@ -669,6 +670,7 @@ pub fn run() {
             search_commands,
             extension_commands,
             system_commands,
+            docker_commands,
             ai_commands,
             browser_and_sync_commands,
         ))

@@ -2123,6 +2123,27 @@
       "copy_url_desc": "Copiar o endereço para a área de transferência",
       "copied": "URL copiada",
       "open_failed": "Não foi possível abrir {url}"
+    },
+    "docker": {
+      "refresh": "Atualizar",
+      "refresh_desc": "Atualizar o status do Docker, os contêineres em execução e os logs exibidos",
+      "stop_container": "Parar contêiner",
+      "stop_container_desc": "Parar o contêiner selecionado de forma graciosa",
+      "stop_title": "Parar o contêiner?",
+      "stop_confirm": "Isto vai parar o contêiner \"{name}\" ({id}) de forma graciosa. O Docker envia SIGTERM e escala para SIGKILL se o contêiner não encerrar a tempo.",
+      "stop_confirm_button": "Parar contêiner",
+      "stop_success": "\"{name}\" parado",
+      "stop_failed": "Não foi possível parar o contêiner: {error}",
+      "stop_failed_generic": "Não foi possível parar o contêiner.",
+      "desktop_opened": "Abrindo o Docker Desktop…",
+      "desktop_failed": "Não foi possível abrir o Docker Desktop: {error}",
+      "desktop_failed_generic": "Não foi possível abrir o Docker Desktop.",
+      "cli_missing": "CLI do Docker não encontrada",
+      "daemon_offline": "O daemon do Docker não está em execução",
+      "no_containers": "Nenhum contêiner em execução",
+      "load_failed": "Não foi possível listar os contêineres",
+      "logs_loading": "Carregando logs…",
+      "logs_truncated": "Saída de logs truncada"
     }
   },
   "common": {

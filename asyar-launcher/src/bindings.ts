@@ -208,6 +208,45 @@ export type CredentialState = "notConfigured" | "configured" | "needsReentry";
 
 export type CredentialTarget = { type: "provider"; id: string } | { type: "webSearch"; engine: string } | { type: "webReader"; reader: string };
 
+// One container row as shown in the Docker built-in view.
+export type DockerContainer = {
+	// Full 64-character container ID (no `sha256:` prefix).
+	id: string,
+	// Container names; Docker allows several aliases per container.
+	names: string[],
+	image: string,
+	// Docker lifecycle state: `running`, `exited`, `created`, …
+	state: string,
+	// Human-readable status line, e.g. `Up 2 hours` or `Exited (0) 5 minutes ago`.
+	status: string,
+	// Rendered port mappings, e.g. `0.0.0.0:8080->80/tcp`.
+	ports: string[],
+};
+
+// A bounded log tail for one container.
+export type DockerLogResult = {
+	containerId: string,
+	// Plain-text log tail (container stdout then stderr, already capped).
+	text: string,
+	// True when the byte cap truncated the tail.
+	truncated: boolean,
+};
+
+/**
+ *  One-shot health probe for the Docker built-in. Drives which UI state the
+ *  view shows: missing CLI, offline daemon, or a usable install.
+ */
+export type DockerStatus = {
+	// Whether a usable `docker` CLI binary was found (PATH plus GUI fallbacks).
+	cliFound: boolean,
+	// Absolute path of the CLI that was found, when any.
+	cliPath: string | null,
+	// Whether the daemon answered the probe command.
+	daemonReachable: boolean,
+	// Human-readable reason when something is missing or unreachable.
+	error: string | null,
+};
+
 export type E2eeStatusReport = {
 	enabled: boolean,
 	// Enrolled but no cached master_seed (e.g. fresh second-device install).

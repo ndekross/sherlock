@@ -2123,6 +2123,27 @@
       "copy_url_desc": "将网址复制到剪贴板",
       "copied": "已复制网址",
       "open_failed": "无法打开 {url}"
+    },
+    "docker": {
+      "refresh": "刷新",
+      "refresh_desc": "刷新 Docker 状态、运行中的容器和已展开的日志",
+      "stop_container": "停止容器",
+      "stop_container_desc": "优雅地停止选中的容器",
+      "stop_title": "停止容器？",
+      "stop_confirm": "这将优雅地停止“{name}”（{id}）。Docker 会发送 SIGTERM，若容器未及时退出则升级为 SIGKILL。",
+      "stop_confirm_button": "停止容器",
+      "stop_success": "已停止“{name}”",
+      "stop_failed": "无法停止容器：{error}",
+      "stop_failed_generic": "无法停止该容器。",
+      "desktop_opened": "正在打开 Docker Desktop…",
+      "desktop_failed": "无法打开 Docker Desktop：{error}",
+      "desktop_failed_generic": "无法打开 Docker Desktop。",
+      "cli_missing": "未找到 Docker CLI",
+      "daemon_offline": "Docker 守护进程未运行",
+      "no_containers": "没有运行中的容器",
+      "load_failed": "无法列出容器",
+      "logs_loading": "正在加载日志…",
+      "logs_truncated": "日志输出已被截断"
     }
   },
   "common": {

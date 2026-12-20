@@ -2123,6 +2123,27 @@
       "copy_url_desc": "Copier l'adresse dans le presse-papiers",
       "copied": "URL copiée",
       "open_failed": "Impossible d'ouvrir {url}"
+    },
+    "docker": {
+      "refresh": "Actualiser",
+      "refresh_desc": "Actualiser l’état de Docker, les conteneurs actifs et les journaux affichés",
+      "stop_container": "Arrêter le conteneur",
+      "stop_container_desc": "Arrêter proprement le conteneur sélectionné",
+      "stop_title": "Arrêter le conteneur ?",
+      "stop_confirm": "Ceci arrêtera proprement « {name} » ({id}). Docker envoie SIGTERM puis passe à SIGKILL si le conteneur ne se termine pas à temps.",
+      "stop_confirm_button": "Arrêter le conteneur",
+      "stop_success": "« {name} » arrêté",
+      "stop_failed": "Impossible d'arrêter le conteneur : {error}",
+      "stop_failed_generic": "Impossible d'arrêter le conteneur.",
+      "desktop_opened": "Ouverture de Docker Desktop…",
+      "desktop_failed": "Impossible d'ouvrir Docker Desktop : {error}",
+      "desktop_failed_generic": "Impossible d'ouvrir Docker Desktop.",
+      "cli_missing": "CLI Docker introuvable",
+      "daemon_offline": "Le démon Docker ne s'exécute pas",
+      "no_containers": "Aucun conteneur en cours d’exécution",
+      "load_failed": "Impossible de lister les conteneurs",
+      "logs_loading": "Chargement des journaux…",
+      "logs_truncated": "Journal tronqué"
     }
   },
   "common": {

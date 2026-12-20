@@ -2123,6 +2123,27 @@
       "copy_url_desc": "Copy the address to the clipboard",
       "copied": "Copied URL",
       "open_failed": "Couldn't open {url}"
+    },
+    "docker": {
+      "refresh": "Refresh",
+      "refresh_desc": "Reload Docker status, running containers and expanded logs",
+      "stop_container": "Stop Container",
+      "stop_container_desc": "Gracefully stop the selected container",
+      "stop_title": "Stop Container?",
+      "stop_confirm": "This will gracefully stop \"{name}\" ({id}). Docker sends SIGTERM and escalates to SIGKILL if the container does not exit in time.",
+      "stop_confirm_button": "Stop Container",
+      "stop_success": "Stopped \"{name}\"",
+      "stop_failed": "Couldn't stop the container: {error}",
+      "stop_failed_generic": "Couldn't stop the container.",
+      "desktop_opened": "Opening Docker Desktop…",
+      "desktop_failed": "Couldn't open Docker Desktop: {error}",
+      "desktop_failed_generic": "Couldn't open Docker Desktop.",
+      "cli_missing": "Docker CLI not found",
+      "daemon_offline": "Docker daemon is not running",
+      "no_containers": "No running containers",
+      "load_failed": "Couldn't list containers",
+      "logs_loading": "Loading logs…",
+      "logs_truncated": "Log output truncated"
     }
   },
   "common": {

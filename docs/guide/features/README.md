@@ -9,6 +9,7 @@ does, how to use it, shortcuts, tips, and related pages.
 - [Notes](./notes.md) — Instant Markdown notes, daily logs, and desktop stickies.
 - [Snippets](./snippets.md) — Text expansion: type a keyword, paste the full text.
 - [Window Management](./window-management.md) — Resize and arrange windows with layout presets.
+- [Docker](./docker.md) — List containers, tail logs, and gracefully stop them from the launcher.
 - [Aliases & Shortcuts](./aliases-and-shortcuts.md) — Custom triggers and global hotkeys for any command.
 - [Portals](./portals.md) — Save URLs as named launchers you can find by name.
 - [Scripts](./scripts.md) — Run shell scripts from watched folders.
