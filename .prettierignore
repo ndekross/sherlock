@@ -30,3 +30,6 @@ asyar-launcher/src-tauri/gen/
 
 .remember/
 .codegraph/
+
+# Agent harness state directories
+.berlioz/
