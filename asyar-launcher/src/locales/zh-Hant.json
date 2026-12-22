@@ -2126,7 +2126,7 @@
     },
     "docker": {
       "refresh": "重新整理",
-      "refresh_desc": "重新整理 Docker 狀態、執行中的容器與已展開的記錄",
+      "refresh_desc": "重新整理 Docker 狀態與執行中的容器",
       "stop_container": "停止容器",
       "stop_container_desc": "優雅地停止選取的容器",
       "stop_title": "停止容器？",
@@ -2143,7 +2143,22 @@
       "no_containers": "沒有執行中的容器",
       "load_failed": "無法列出容器",
       "logs_loading": "正在載入記錄…",
-      "logs_truncated": "記錄輸出已截斷"
+      "logs_truncated": "記錄輸出已截斷",
+      "standalone_section": "獨立容器",
+      "open_detail": "檢視詳情",
+      "detail_missing": "此容器已不在執行中的容器清單裡。",
+      "meta_image": "映像",
+      "meta_id": "容器 ID",
+      "meta_ports": "連接埠",
+      "meta_project": "專案",
+      "stats_cpu": "CPU",
+      "stats_memory": "記憶體",
+      "stats_network": "網路",
+      "stats_block": "區塊 I/O",
+      "stats_read": "讀取",
+      "stats_write": "寫入",
+      "stats_pending": "等候首次取樣…",
+      "logs_heading": "記錄"
     }
   },
   "common": {

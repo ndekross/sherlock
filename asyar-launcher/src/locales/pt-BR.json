@@ -2126,7 +2126,7 @@
     },
     "docker": {
       "refresh": "Atualizar",
-      "refresh_desc": "Atualizar o status do Docker, os contêineres em execução e os logs exibidos",
+      "refresh_desc": "Atualizar o status do Docker e os contêineres em execução",
       "stop_container": "Parar contêiner",
       "stop_container_desc": "Parar o contêiner selecionado de forma graciosa",
       "stop_title": "Parar o contêiner?",
@@ -2143,7 +2143,22 @@
       "no_containers": "Nenhum contêiner em execução",
       "load_failed": "Não foi possível listar os contêineres",
       "logs_loading": "Carregando logs…",
-      "logs_truncated": "Saída de logs truncada"
+      "logs_truncated": "Saída de logs truncada",
+      "standalone_section": "Avulso",
+      "open_detail": "Ver detalhes",
+      "detail_missing": "Este contêiner não está mais na lista de contêineres em execução.",
+      "meta_image": "Imagem",
+      "meta_id": "ID do contêiner",
+      "meta_ports": "Portas",
+      "meta_project": "Projeto",
+      "stats_cpu": "CPU",
+      "stats_memory": "Memória",
+      "stats_network": "Rede",
+      "stats_block": "E/S de blocos",
+      "stats_read": "Leitura",
+      "stats_write": "Escrita",
+      "stats_pending": "Aguardando a primeira amostra…",
+      "logs_heading": "Logs"
     }
   },
   "common": {

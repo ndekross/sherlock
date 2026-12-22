@@ -2126,7 +2126,7 @@
     },
     "docker": {
       "refresh": "Actualiser",
-      "refresh_desc": "Actualiser l’état de Docker, les conteneurs actifs et les journaux affichés",
+      "refresh_desc": "Actualiser l’état de Docker et les conteneurs actifs",
       "stop_container": "Arrêter le conteneur",
       "stop_container_desc": "Arrêter proprement le conteneur sélectionné",
       "stop_title": "Arrêter le conteneur ?",
@@ -2143,7 +2143,22 @@
       "no_containers": "Aucun conteneur en cours d’exécution",
       "load_failed": "Impossible de lister les conteneurs",
       "logs_loading": "Chargement des journaux…",
-      "logs_truncated": "Journal tronqué"
+      "logs_truncated": "Journal tronqué",
+      "standalone_section": "Autonome",
+      "open_detail": "Afficher les détails",
+      "detail_missing": "Ce conteneur ne figure plus dans la liste des conteneurs en cours d’exécution.",
+      "meta_image": "Image",
+      "meta_id": "ID du conteneur",
+      "meta_ports": "Ports",
+      "meta_project": "Projet",
+      "stats_cpu": "CPU",
+      "stats_memory": "Mémoire",
+      "stats_network": "Réseau",
+      "stats_block": "E/S bloc",
+      "stats_read": "Lecture",
+      "stats_write": "Écriture",
+      "stats_pending": "En attente du premier échantillon…",
+      "logs_heading": "Journaux"
     }
   },
   "common": {

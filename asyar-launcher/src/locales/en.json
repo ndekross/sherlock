@@ -2126,7 +2126,7 @@
     },
     "docker": {
       "refresh": "Refresh",
-      "refresh_desc": "Reload Docker status, running containers and expanded logs",
+      "refresh_desc": "Reload Docker status and running containers",
       "stop_container": "Stop Container",
       "stop_container_desc": "Gracefully stop the selected container",
       "stop_title": "Stop Container?",
@@ -2143,7 +2143,22 @@
       "no_containers": "No running containers",
       "load_failed": "Couldn't list containers",
       "logs_loading": "Loading logs…",
-      "logs_truncated": "Log output truncated"
+      "logs_truncated": "Log output truncated",
+      "standalone_section": "Standalone",
+      "open_detail": "View Details",
+      "detail_missing": "This container is no longer in the running listing.",
+      "meta_image": "Image",
+      "meta_id": "Container ID",
+      "meta_ports": "Ports",
+      "meta_project": "Project",
+      "stats_cpu": "CPU",
+      "stats_memory": "Memory",
+      "stats_network": "Network",
+      "stats_block": "Block I/O",
+      "stats_read": "Read",
+      "stats_write": "Write",
+      "stats_pending": "Waiting for first sample…",
+      "logs_heading": "Logs"
     }
   },
   "common": {

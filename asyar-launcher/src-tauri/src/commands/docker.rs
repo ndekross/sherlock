@@ -14,7 +14,7 @@
 use crate::docker::error::DockerError;
 use crate::docker::runner::RealCommandRunner;
 use crate::docker::service::DockerService;
-use crate::docker::types::{DockerContainer, DockerLogResult, DockerStatus};
+use crate::docker::types::{DockerContainer, DockerLogResult, DockerStats, DockerStatus};
 use crate::error::AppError;
 
 async fn spawn_blocking_result<T, F>(work: F) -> Result<T, AppError>
@@ -53,6 +53,14 @@ pub async fn docker_logs(id: String, tail: Option<u32>) -> Result<DockerLogResul
     spawn_blocking_result(move || service().logs(&id, tail)).await
 }
 
+/// One-shot live utilization snapshot (CPU, memory, network, block I/O) for
+/// one container via `docker stats --no-stream`. The id must be the exact
+/// container ID; anything else is rejected before any spawn.
+#[tauri::command]
+pub async fn docker_stats(id: String) -> Result<DockerStats, AppError> {
+    spawn_blocking_result(move || service().stats(&id)).await
+}
+
 /// Graceful stop (SIGTERM, Docker's own escalation to SIGKILL). The id must
 /// be the exact container ID; anything else is rejected before any spawn.
 #[tauri::command]
@@ -82,6 +90,11 @@ mod tests {
                 "expected Validation for {bad:?}, got {err:?}"
             );
             let err = docker_logs(bad.to_string(), None).await.unwrap_err();
+            assert!(
+                matches!(err, AppError::Validation(_)),
+                "expected Validation for {bad:?}, got {err:?}"
+            );
+            let err = docker_stats(bad.to_string()).await.unwrap_err();
             assert!(
                 matches!(err, AppError::Validation(_)),
                 "expected Validation for {bad:?}, got {err:?}"

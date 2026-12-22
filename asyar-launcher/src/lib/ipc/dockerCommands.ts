@@ -5,7 +5,7 @@
 // Host-only surface: these commands are deliberately NOT mapped in the
 // `asyar:api:*` permission table, so extension workers can never reach the
 // Docker CLI through them. The built-in feature is the only caller.
-import type { DockerContainer, DockerLogResult, DockerStatus } from '../../bindings';
+import type { DockerContainer, DockerLogResult, DockerStats, DockerStatus } from '../../bindings';
 import { invokeSafe } from './invokeSafe';
 
 /** One-shot health probe: CLI presence (PATH + GUI fallbacks) and daemon reachability. */
@@ -21,6 +21,12 @@ export async function dockerListContainers(): Promise<DockerContainer[]> {
 /** Bounded plain-text log tail for one container. */
 export async function dockerLogs(id: string): Promise<DockerLogResult> {
   return invokeSafe<DockerLogResult>('docker_logs', { id });
+}
+
+/** One-shot live utilization snapshot (CPU, memory, network, block I/O) for
+ *  one container. The id must be the exact container ID. */
+export async function dockerStats(id: string): Promise<DockerStats> {
+  return invokeSafe<DockerStats>('docker_stats', { id });
 }
 
 /** Graceful stop (SIGTERM, Docker's own escalation). The id must be the exact container ID. */

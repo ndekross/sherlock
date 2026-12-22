@@ -8,7 +8,7 @@
 
 use crate::docker::error::DockerError;
 use crate::docker::runner::CommandRunner;
-use crate::docker::types::{DockerContainer, DockerLogResult, DockerStatus};
+use crate::docker::types::{DockerContainer, DockerLogResult, DockerStats, DockerStatus};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -22,6 +22,8 @@ pub const PS_OUTPUT_CAP: usize = 256 * 1024;
 pub const LOG_OUTPUT_CAP: usize = 64 * 1024;
 /// Per-stream capture cap for `docker stop` output.
 pub const STOP_OUTPUT_CAP: usize = 16 * 1024;
+/// Per-stream capture cap for `docker stats` output (a single JSON row).
+pub const STATS_OUTPUT_CAP: usize = 16 * 1024;
 
 /// Wall-clock deadline for `docker ps` probes and listings.
 pub const LIST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -30,6 +32,9 @@ pub const LOGS_TIMEOUT: Duration = Duration::from_secs(15);
 /// Wall-clock deadline for `docker stop`: Docker's own graceful period is
 /// 10 s by default, plus spawn and teardown overhead.
 pub const STOP_TIMEOUT: Duration = Duration::from_secs(30);
+/// Wall-clock deadline for `docker stats --no-stream`: the sample itself
+/// takes about a second; the rest is CLI startup headroom.
+pub const STATS_TIMEOUT: Duration = Duration::from_secs(10);
 /// Wall-clock deadline for `open -a Docker`.
 pub const DESKTOP_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -136,6 +141,34 @@ impl DockerService {
             container_id: id.to_string(),
             text,
             truncated: out.truncated,
+        })
+    }
+
+    /// One-shot live utilization snapshot for one container. `--no-stream`
+    /// samples once and exits (unlike the streaming `docker stats`), so a
+    /// poller can call this on an interval without overlapping streams.
+    pub fn stats(&self, id: &str) -> Result<DockerStats, DockerError> {
+        validate_container_id(id)?;
+        let cli = self.resolve_cli().ok_or(DockerError::CliNotFound)?;
+        let out = self.runner.run(
+            &cli,
+            &["stats", "--no-stream", "--format", "{{json .}}", id],
+            STATS_TIMEOUT,
+            STATS_OUTPUT_CAP,
+        )?;
+        if out.code != Some(0) {
+            return Err(classify_failure(&out));
+        }
+        let line = out
+            .stdout
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .ok_or_else(|| {
+                DockerError::MalformedOutput("docker stats returned no output".to_string())
+            })?;
+        parse_stats_row(line).ok_or_else(|| {
+            DockerError::MalformedOutput("docker stats returned an unrecognized row".to_string())
         })
     }
 
@@ -301,6 +334,38 @@ struct PsRow {
     status: String,
     #[serde(default, rename = "Ports")]
     ports: String,
+    /// Docker renders labels as a comma-joined `key=value` string.
+    #[serde(default, rename = "Labels")]
+    labels: String,
+}
+
+/// The label Compose writes on every container it manages.
+const COMPOSE_PROJECT_LABEL: &str = "com.docker.compose.project";
+
+/// Extract the Compose project name from a `docker ps` `Labels` string.
+///
+/// Docker joins labels with commas, but label *values* may themselves
+/// contain commas (e.g. `depends_on=a:x,b:y` or timestamp values), so plain
+/// splitting is ambiguous. Compose project names are single tokens with no
+/// whitespace, so: match the key exactly (never the
+/// `com.docker.compose.project.*` variants), take the first match, and
+/// reject empty or whitespace-containing values — those are fragments of a
+/// longer value split at an embedded comma, not a project name.
+pub fn extract_compose_project(labels: &str) -> Option<String> {
+    for part in labels.split(',') {
+        let Some((key, value)) = part.split_once('=') else {
+            continue;
+        };
+        if key != COMPOSE_PROJECT_LABEL {
+            continue;
+        }
+        let value = value.trim();
+        if value.is_empty() || value.chars().any(char::is_whitespace) {
+            return None;
+        }
+        return Some(value.to_string());
+    }
+    None
 }
 
 /// Parse one `docker ps --format '{{json .}}'` line.
@@ -313,6 +378,7 @@ pub fn parse_ps_row(line: &str) -> Option<DockerContainer> {
         state: row.state,
         status: row.status,
         ports: split_docker_list(&row.ports),
+        project: extract_compose_project(&row.labels),
     })
 }
 
@@ -333,6 +399,61 @@ fn split_docker_list(value: &str) -> Vec<String> {
         .filter(|part| !part.is_empty())
         .map(|part| part.to_string())
         .collect()
+}
+
+/// One `docker stats --format '{{json .}}'` row. Docker's JSON uses its Go
+/// field names; everything is optional so a partial row never drops the
+/// whole snapshot.
+#[derive(serde::Deserialize)]
+struct StatsRow {
+    #[serde(default, rename = "ID")]
+    id: String,
+    #[serde(default, rename = "Name")]
+    name: String,
+    #[serde(default, rename = "CPUPerc")]
+    cpu_percent: String,
+    #[serde(default, rename = "MemUsage")]
+    memory_usage: String,
+    #[serde(default, rename = "MemPerc")]
+    memory_percent: String,
+    /// Rendered as `input / output` (received / sent).
+    #[serde(default, rename = "NetIO")]
+    net_io: String,
+    /// Rendered as `read / write`. Older Docker versions and some platforms
+    /// omit the field entirely.
+    #[serde(default, rename = "BlockIO")]
+    block_io: String,
+}
+
+/// Parse one `docker stats --format '{{json .}}'` line.
+pub fn parse_stats_row(line: &str) -> Option<DockerStats> {
+    let row: StatsRow = serde_json::from_str(line).ok()?;
+    let (network_rx, network_tx) = split_docker_pair(&row.net_io);
+    let (block_read, block_write) = split_docker_pair(&row.block_io);
+    Some(DockerStats {
+        container_id: row.id,
+        name: row.name,
+        cpu_percent: row.cpu_percent,
+        memory_usage: row.memory_usage,
+        memory_percent: row.memory_percent,
+        network_rx,
+        network_tx,
+        block_read,
+        block_write,
+    })
+}
+
+/// Split a Docker `first / second` pair (NetIO, BlockIO) into its halves.
+/// A missing, empty, or malformed value yields `(None, None)` — the row
+/// still parses, the pair simply is not shown.
+fn split_docker_pair(value: &str) -> (Option<String>, Option<String>) {
+    match value.trim().split_once('/') {
+        Some((first, second)) => (
+            Some(first.trim().to_string()),
+            Some(second.trim().to_string()),
+        ),
+        None => (None, None),
+    }
 }
 
 /// Classify a non-zero exit: daemon-unreachable messages become a typed
@@ -362,6 +483,16 @@ mod tests {
     const PS_ROW_RUNNING: &str = r#"{"Command":"/docker-entrypoint.sh","CreatedAt":"2026-12-20T10:00:00.000000000Z","ID":"a3f8c1d2e4b5a6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890","Image":"nginx:1.27","Labels":"com.example=tier=web","LocalVolumeTemplate":"","Mounts":[],"Names":"web-1,api-gateway","Networks":{"networks":{}},"Ports":"0.0.0.0:8080->80/tcp, :::8080->80/tcp","RunningFor":"2 hours ago","Size":"0B (virtual 188MB)","State":"running","Status":"Up 2 hours"}"#;
 
     const PS_ROW_EXITED: &str = r#"{"Command":"redis-server","CreatedAt":"2026-12-19T08:00:00.000000000Z","ID":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","Image":"redis:7","Labels":"","LocalVolumeTemplate":"","Mounts":[],"Names":"cache","Networks":{"networks":{}},"Ports":"","RunningFor":"2 days ago","Size":"1.2kB (virtual 117MB)","State":"exited","Status":"Exited (0) 2 days ago"}"#;
+
+    /// A Compose-managed running container. Its `Labels` string deliberately
+    /// includes the tricky neighbours a real `docker ps` emits: `depends_on`
+    /// values contain commas, and `project.config_files` /
+    /// `project.working_dir` are near-miss keys whose values also contain
+    /// commas. Only the exact `com.docker.compose.project` key counts.
+    const PS_ROW_COMPOSE: &str = r#"{"Command":"docker-entrypoint.sh","CreatedAt":"2026-12-20T09:00:00.000000000Z","ID":"c0ffee0000000000000000000000000000000000000000000000000000000000","Image":"mystack-web","Labels":"com.docker.compose.config-hash=3b65f785,com.docker.compose.depends_on=db:service_healthy:false,redis:service_healthy:false,com.docker.compose.project.config_files=/srv/app/docker-compose.yml,/srv/app/override.yml,com.docker.compose.project.working_dir=/srv/app,com.docker.compose.project=mystack,com.docker.compose.service=web,com.docker.compose.version=2.29.0","Names":"web-1","Networks":{"networks":{}},"Ports":"0.0.0.0:8080->80/tcp","RunningFor":"1 hour ago","Size":"0B","State":"running","Status":"Up 1 hour"}"#;
+
+    /// The `Labels` value of [`PS_ROW_COMPOSE`], for direct extraction tests.
+    const LABELS_COMPOSE: &str = "com.docker.compose.config-hash=3b65f785,com.docker.compose.depends_on=db:service_healthy:false,redis:service_healthy:false,com.docker.compose.project.config_files=/srv/app/docker-compose.yml,/srv/app/override.yml,com.docker.compose.project.working_dir=/srv/app,com.docker.compose.project=mystack,com.docker.compose.service=web,com.docker.compose.version=2.29.0";
 
     const ID_64: &str = "a3f8c1d2e4b5a6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890";
     const ID_12: &str = "a3f8c1d2e4b5";
@@ -483,6 +614,8 @@ mod tests {
                     "0.0.0.0:8080->80/tcp".to_string(),
                     ":::8080->80/tcp".to_string()
                 ],
+                // PS_ROW_RUNNING carries no `com.docker.compose.project` label.
+                project: None,
             }
         );
         let (program, args) = fake.call(0);
@@ -614,6 +747,109 @@ mod tests {
         }
     }
 
+    // ── stats ────────────────────────────────────────────────────────────
+
+    /// A realistic `docker stats --no-stream --format '{{json .}}'` row.
+    const STATS_ROW: &str = r#"{"BlockIO":"1.05MB / 0B","CPUPerc":"2.50%","ID":"a3f8c1d2e4b5a6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890","MemPerc":"3.21%","MemUsage":"256MiB / 7.77GiB","Name":"web-1","NetIO":"1.1kB / 500B","PIDs":"12"}"#;
+
+    #[test]
+    fn stats_builds_fixed_args_and_parses_the_snapshot() {
+        let (service, fake) = fixture_service(vec![Ok(CommandOutput::ok(STATS_ROW))]);
+        let stats = service.stats(ID_64).expect("stats");
+        assert_eq!(stats.container_id, ID_64);
+        assert_eq!(stats.name, "web-1");
+        assert_eq!(stats.cpu_percent, "2.50%");
+        assert_eq!(stats.memory_usage, "256MiB / 7.77GiB");
+        assert_eq!(stats.memory_percent, "3.21%");
+        // NetIO is input/output (received/sent); BlockIO is read/write.
+        assert_eq!(stats.network_rx.as_deref(), Some("1.1kB"));
+        assert_eq!(stats.network_tx.as_deref(), Some("500B"));
+        assert_eq!(stats.block_read.as_deref(), Some("1.05MB"));
+        assert_eq!(stats.block_write.as_deref(), Some("0B"));
+        let (program, args) = fake.call(0);
+        assert_eq!(program, FAKE_CLI);
+        assert_eq!(
+            args,
+            vec!["stats", "--no-stream", "--format", "{{json .}}", ID_64]
+        );
+    }
+
+    #[test]
+    fn stats_degrades_missing_or_malformed_pairs_to_none() {
+        // Older Docker versions and some platforms omit `BlockIO` entirely,
+        // and a malformed pair must never drop the whole row.
+        let row = r#"{"CPUPerc":"0.50%","ID":"a3f8c1d2e4b5a6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890","MemPerc":"1.00%","MemUsage":"10MiB / 1GiB","Name":"cache","NetIO":"garbage-no-slash"}"#;
+        let (service, _fake) = fixture_service(vec![Ok(CommandOutput::ok(row))]);
+        let stats = service.stats(ID_64).expect("stats");
+        assert_eq!(stats.cpu_percent, "0.50%");
+        assert_eq!(stats.memory_usage, "10MiB / 1GiB");
+        assert_eq!(stats.network_rx, None);
+        assert_eq!(stats.network_tx, None);
+        assert_eq!(stats.block_read, None);
+        assert_eq!(stats.block_write, None);
+    }
+
+    #[test]
+    fn stats_maps_daemon_unreachable() {
+        let (service, _fake) = fixture_service(vec![Ok(CommandOutput::fail(
+            1,
+            "Cannot connect to the Docker daemon",
+        ))]);
+        let err = service.stats(ID_64).expect_err("daemon down");
+        assert!(
+            matches!(err, DockerError::DaemonUnreachable(_)),
+            "got {err:?}"
+        );
+    }
+
+    #[test]
+    fn stats_maps_missing_container_to_command_failed() {
+        let (service, _fake) = fixture_service(vec![Ok(CommandOutput::fail(
+            1,
+            &format!("Error: No such container: {ID_64}"),
+        ))]);
+        let err = service.stats(ID_64).expect_err("gone");
+        assert!(
+            matches!(&err, DockerError::CommandFailed { code: Some(1), .. }),
+            "got {err:?}"
+        );
+    }
+
+    #[test]
+    fn stats_rejects_unparseable_output_instead_of_returning_empty_stats() {
+        // Exit 0 but no parseable row: surface a typed malformed-output
+        // error, never empty stats the detail view would render as zeros.
+        let (service, _fake) = fixture_service(vec![Ok(CommandOutput::ok("not json"))]);
+        let err = service.stats(ID_64).expect_err("garbage");
+        assert!(
+            matches!(err, DockerError::MalformedOutput(_)),
+            "got {err:?}"
+        );
+    }
+
+    #[test]
+    fn stats_rejects_empty_output() {
+        let (service, _fake) = fixture_service(vec![Ok(CommandOutput::ok(""))]);
+        let err = service.stats(ID_64).expect_err("empty");
+        assert!(
+            matches!(err, DockerError::MalformedOutput(_)),
+            "got {err:?}"
+        );
+    }
+
+    #[test]
+    fn stats_rejects_invalid_ids_before_spawning() {
+        for bad in invalid_ids() {
+            let (service, fake) = fixture_service(vec![]);
+            let err = service.stats(bad).expect_err("must reject");
+            assert!(
+                matches!(err, DockerError::Validation(_)),
+                "got {err:?} for {bad:?}"
+            );
+            assert_eq!(fake.call_count(), 0, "spawned for {bad:?}");
+        }
+    }
+
     // ── stop ──────────────────────────────────────────────────────────────
 
     #[test]
@@ -726,6 +962,104 @@ mod tests {
     fn parse_ps_output_is_empty_for_empty_input() {
         assert!(parse_ps_output("").is_empty());
         assert!(parse_ps_output("\n\n").is_empty());
+    }
+
+    #[test]
+    fn parse_stats_row_extracts_all_metrics() {
+        let stats = parse_stats_row(STATS_ROW).expect("row");
+        assert_eq!(stats.container_id, ID_64);
+        assert_eq!(stats.name, "web-1");
+        assert_eq!(stats.cpu_percent, "2.50%");
+        assert_eq!(stats.network_rx.as_deref(), Some("1.1kB"));
+        assert_eq!(stats.network_tx.as_deref(), Some("500B"));
+        assert_eq!(stats.block_read.as_deref(), Some("1.05MB"));
+        assert_eq!(stats.block_write.as_deref(), Some("0B"));
+    }
+
+    #[test]
+    fn parse_stats_row_defaults_missing_fields() {
+        // A row carrying only the ID: every metric degrades to an empty
+        // string or None instead of failing the parse.
+        let stats = parse_stats_row(r#"{"ID":"abcdef012345"}"#).expect("row");
+        assert_eq!(stats.container_id, "abcdef012345");
+        assert_eq!(stats.name, "");
+        assert_eq!(stats.cpu_percent, "");
+        assert_eq!(stats.memory_usage, "");
+        assert_eq!(stats.network_rx, None);
+        assert_eq!(stats.block_read, None);
+    }
+
+    #[test]
+    fn parse_stats_row_rejects_garbage() {
+        assert!(parse_stats_row("not json").is_none());
+        assert!(parse_stats_row("").is_none());
+    }
+
+    // ── compose project extraction ───────────────────────────────────────
+
+    #[test]
+    fn extract_compose_project_reads_the_exact_key_not_similar_ones() {
+        // `depends_on` and `project.config_files` values contain commas, and
+        // `project.config_files` / `project.working_dir` are near-miss keys;
+        // only the exact `com.docker.compose.project` key yields the project.
+        assert_eq!(
+            extract_compose_project(LABELS_COMPOSE),
+            Some("mystack".to_string())
+        );
+    }
+
+    #[test]
+    fn extract_compose_project_returns_none_without_the_label() {
+        assert_eq!(extract_compose_project(""), None);
+        assert_eq!(extract_compose_project("com.example=tier=web"), None);
+        // Only the `project.*` variants present: not the project label itself.
+        assert_eq!(
+            extract_compose_project(
+                "com.docker.compose.project.config_files=/a.yml,com.docker.compose.project.working_dir=/srv"
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn extract_compose_project_rejects_empty_or_whitespace_values() {
+        // Compose project names are single tokens; an empty or whitespace
+        // value is not a project (it is a hand-edited or split fragment).
+        assert_eq!(extract_compose_project("com.docker.compose.project="), None);
+        assert_eq!(
+            extract_compose_project("com.docker.compose.project=my project"),
+            None
+        );
+    }
+
+    #[test]
+    fn parse_ps_row_extracts_compose_project() {
+        let row = parse_ps_row(PS_ROW_COMPOSE).expect("row");
+        assert_eq!(row.project, Some("mystack".to_string()));
+        assert_eq!(row.names, vec!["web-1".to_string()]);
+        assert_eq!(row.state, "running");
+    }
+
+    #[test]
+    fn parse_ps_row_without_compose_labels_has_no_project() {
+        let row = parse_ps_row(PS_ROW_RUNNING).expect("row");
+        assert_eq!(row.project, None);
+    }
+
+    #[test]
+    fn list_extracts_projects_from_a_single_listing_request() {
+        let (service, fake) = fixture_service(vec![Ok(CommandOutput::ok(&format!(
+            "{PS_ROW_COMPOSE}\n{PS_ROW_RUNNING}\n"
+        )))]);
+        let containers = service.list_containers().expect("list");
+        assert_eq!(containers.len(), 2);
+        assert_eq!(containers[0].project, Some("mystack".to_string()));
+        assert_eq!(containers[1].project, None);
+        assert_eq!(
+            fake.call_count(),
+            1,
+            "grouping must never add per-container listing calls"
+        );
     }
 
     // ── failure classification ────────────────────────────────────────────

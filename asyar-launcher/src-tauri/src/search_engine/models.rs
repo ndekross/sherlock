@@ -594,6 +594,7 @@ mod bindings_export {
             .register::<crate::docker::types::DockerContainer>()
             .register::<crate::docker::types::DockerStatus>()
             .register::<crate::docker::types::DockerLogResult>()
+            .register::<crate::docker::types::DockerStats>()
             .register::<crate::storage::snippets::Snippet>()
             .register::<crate::commands::sync::SyncRunReport>()
             .register::<crate::commands::sync::SyncPushFailure>()

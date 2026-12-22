@@ -2126,7 +2126,7 @@
     },
     "docker": {
       "refresh": "刷新",
-      "refresh_desc": "刷新 Docker 状态、运行中的容器和已展开的日志",
+      "refresh_desc": "刷新 Docker 状态和运行中的容器",
       "stop_container": "停止容器",
       "stop_container_desc": "优雅地停止选中的容器",
       "stop_title": "停止容器？",
@@ -2143,7 +2143,22 @@
       "no_containers": "没有运行中的容器",
       "load_failed": "无法列出容器",
       "logs_loading": "正在加载日志…",
-      "logs_truncated": "日志输出已被截断"
+      "logs_truncated": "日志输出已被截断",
+      "standalone_section": "独立容器",
+      "open_detail": "查看详情",
+      "detail_missing": "该容器已不在运行中的容器列表里。",
+      "meta_image": "镜像",
+      "meta_id": "容器 ID",
+      "meta_ports": "端口",
+      "meta_project": "项目",
+      "stats_cpu": "CPU",
+      "stats_memory": "内存",
+      "stats_network": "网络",
+      "stats_block": "块 I/O",
+      "stats_read": "读取",
+      "stats_write": "写入",
+      "stats_pending": "等待首次采样…",
+      "logs_heading": "日志"
     }
   },
   "common": {

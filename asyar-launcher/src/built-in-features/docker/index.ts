@@ -2,11 +2,14 @@ import { t } from '../../services/i18n';
 import { logService } from '../../services/log/logService';
 import { actionService } from '../../services/action/actionService.svelte';
 import { feedbackService } from '../../services/feedback/feedbackService.svelte';
+import { searchBarAccessoryService } from '../../services/search/searchBarAccessoryService.svelte';
 import { isAnyModalOpen } from '../../components/base/Modal.logic';
 import { setFocusLock } from '../../lib/ipc/commands';
 import { dockerOpenDesktop, dockerStopContainer } from '../../lib/ipc/dockerCommands';
+import { viewManager } from '../../services/extension/viewManager.svelte';
 import { dockerState } from './state.svelte';
 import DockerView from './DockerView.svelte';
+import DetailView from './DetailView.svelte';
 import {
   type Extension,
   type ExtensionContext,
@@ -15,6 +18,7 @@ import {
 } from 'asyar-sdk/contracts';
 
 export const DOCKER_VIEW_PATH = 'docker/DockerView';
+export const DOCKER_DETAIL_VIEW_PATH = 'docker/DetailView';
 export const DOCKER_STOP_ACTION_ID = 'docker:stop-container';
 export const DOCKER_REFRESH_ACTION_ID = 'docker:refresh';
 
@@ -120,15 +124,24 @@ class DockerExtension implements Extension {
 
   private handleKeydownBound = (event: KeyboardEvent) => this.handleKeydown(event);
 
+  /** Open a container's dedicated detail view (Enter in the list). The
+   *  detail owns logs and live stats from here on; the list view stays in
+   *  the navigation stack beneath it. Child views with `searchable: false`
+   *  navigate through the viewManager directly (snippets precedent). */
+  private openDetail(id: string): void {
+    dockerState.openDetail(id);
+    viewManager.navigateToView(DOCKER_DETAIL_VIEW_PATH, { searchable: false });
+  }
+
   private handleKeydown(event: KeyboardEvent): void {
-    if (!this.inView || event.defaultPrevented || event.isComposing) return;
-    if (document.querySelector('.action-popup')) return;
-    if (isAnyModalOpen(document)) return;
+    if (!this.inView || event.isComposing) return;
+    // The ⌘K action panel, any modal, and the searchbar accessory popover
+    // own navigation keys while they are up — same guard the store built-in
+    // uses for its capture-phase handler.
     if (
-      event.target instanceof Element &&
-      event.target.closest(
-        '.action-popup, input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]',
-      )
+      document.querySelector('.action-popup') ||
+      isAnyModalOpen(document) ||
+      searchBarAccessoryService.popoverOpen
     )
       return;
 
@@ -137,9 +150,24 @@ class DockerExtension implements Extension {
     // own (destructive stop is ⌘K-only).
     if (event.metaKey || event.ctrlKey || event.altKey) return;
 
-    // `r` refreshes the listing. Handled before the empty-list guard so a
-    // failed, empty, or offline load can always be retried from the keyboard.
+    // This listener is registered in the window capture phase (like the
+    // notes/snippets built-ins), so it runs before the launcher search
+    // input's own handler — which preventDefaults ArrowUp/ArrowDown while
+    // the input is focused. Handling the keys here (and stopping
+    // propagation) is what makes ↑/↓ work in this view; bailing on
+    // `defaultPrevented` or on editable targets is what broke it.
+    const onEditable =
+      event.target instanceof Element &&
+      event.target.closest(
+        '.action-popup, input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]',
+      ) !== null;
+
+    // `r` refreshes the listing — but never while typing in an editable
+    // field: the search box stays focused in this view (manifest
+    // `searchable`), and `r` must type there. Handled before the empty-list
+    // guard so a failed, empty, or offline load can always be retried.
     if (event.key === 'r' || event.key === 'R') {
+      if (onEditable) return;
       event.preventDefault();
       event.stopPropagation();
       void this.refresh();
@@ -161,7 +189,7 @@ class DockerExtension implements Extension {
       if (!id) return;
       event.preventDefault();
       event.stopPropagation();
-      dockerState.toggleLogs(id);
+      this.openDetail(id);
     }
   }
 
@@ -196,23 +224,45 @@ class DockerExtension implements Extension {
   }
 
   async viewActivated(viewPath: string): Promise<void> {
+    // The detail view is a stacked child: it owns its own lifecycle (logs,
+    // stats sampling, bridge listeners) inside DetailView.svelte, so the
+    // list extension does nothing when it activates.
+    if (viewPath === DOCKER_DETAIL_VIEW_PATH) return;
     if (viewPath !== DOCKER_VIEW_PATH) return;
     this.inView = true;
     if (typeof window !== 'undefined') {
-      window.removeEventListener('keydown', this.handleKeydownBound);
-      window.addEventListener('keydown', this.handleKeydownBound);
+      // Capture phase (like notes/snippets/store): run before the launcher
+      // search input's handler so ↑/↓/Enter are consumed here even while
+      // the input is focused.
+      window.removeEventListener('keydown', this.handleKeydownBound, true);
+      window.addEventListener('keydown', this.handleKeydownBound, true);
     }
     this.registerActions();
     logService.debug('[Docker] View activated');
   }
 
   async viewDeactivated(viewPath: string): Promise<void> {
+    // Drilling down into the detail view: closing it keeps the list state
+    // intact — the list view is still in the stack and re-activates right
+    // after (goBack fires viewDeactivated(child) then viewActivated(parent)).
+    if (viewPath === DOCKER_DETAIL_VIEW_PATH) {
+      dockerState.closeDetail();
+      return;
+    }
     if (viewPath !== DOCKER_VIEW_PATH) return;
     this.inView = false;
     if (typeof window !== 'undefined') {
-      window.removeEventListener('keydown', this.handleKeydownBound);
+      window.removeEventListener('keydown', this.handleKeydownBound, true);
     }
     this.unregisterActions();
+    // Pushing DetailView deactivates this view while it is STILL in the
+    // stack: keep listing, selection, detail id, and the captured scroll
+    // offset — the user is coming back. Only a real pop (the view has left
+    // the stack) resets everything.
+    if (viewManager.isViewInStack(DOCKER_VIEW_PATH)) {
+      logService.debug('[Docker] List view covered by detail view');
+      return;
+    }
     dockerState.reset();
     logService.debug('[Docker] View deactivated');
   }
@@ -222,7 +272,7 @@ class DockerExtension implements Extension {
   async deactivate(): Promise<void> {
     this.inView = false;
     if (typeof window !== 'undefined') {
-      window.removeEventListener('keydown', this.handleKeydownBound);
+      window.removeEventListener('keydown', this.handleKeydownBound, true);
     }
     this.unregisterActions();
     dockerState.reset();
@@ -231,4 +281,4 @@ class DockerExtension implements Extension {
 
 const extension = new DockerExtension();
 export default extension;
-export { DockerView };
+export { DockerView, DetailView };

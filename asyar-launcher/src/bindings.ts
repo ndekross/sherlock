@@ -221,6 +221,12 @@ export type DockerContainer = {
 	status: string,
 	// Rendered port mappings, e.g. `0.0.0.0:8080->80/tcp`.
 	ports: string[],
+	/**
+	 *  Docker Compose project name, from the `com.docker.compose.project`
+	 *  label. `None` for containers not managed by Compose; the view groups
+	 *  containers by this field.
+	 */
+	project: string | null,
 };
 
 // A bounded log tail for one container.
@@ -230,6 +236,46 @@ export type DockerLogResult = {
 	text: string,
 	// True when the byte cap truncated the tail.
 	truncated: boolean,
+};
+
+/**
+ *  One-shot live utilization snapshot for a single container, from
+ *  `docker stats --no-stream`. All values are Docker's own rendered
+ *  strings (e.g. `2.50%`, `256MiB / 7.77GiB`), never re-parsed or
+ *  re-formatted here — the detail view shows them as-is.
+ */
+export type DockerStats = {
+	// Full 64-character container ID (no `sha256:` prefix).
+	containerId: string,
+	// Container name (Docker's `Name` field).
+	name: string,
+	// CPU usage as Docker renders it, e.g. `2.50%`.
+	cpuPercent: string,
+	// Memory usage as Docker renders it, e.g. `256MiB / 7.77GiB`.
+	memoryUsage: string,
+	// Memory percentage as Docker renders it, e.g. `3.21%`.
+	memoryPercent: string,
+	/**
+	 *  Network bytes received (Docker's `NetIO` input), e.g. `1.1kB`.
+	 *  `None` when the field is missing or malformed.
+	 */
+	networkRx: string | null,
+	/**
+	 *  Network bytes sent (Docker's `NetIO` output), e.g. `500B`.
+	 *  `None` when the field is missing or malformed.
+	 */
+	networkTx: string | null,
+	/**
+	 *  Block I/O read bytes (Docker's `BlockIO` input), e.g. `1.05MB`.
+	 *  `None` when the platform's stats row omits `BlockIO` (older Docker
+	 *  versions and some platforms do not report it) or it is malformed.
+	 */
+	blockRead: string | null,
+	/**
+	 *  Block I/O write bytes (Docker's `BlockIO` output), e.g. `0B`.
+	 *  `None` under the same conditions as [`DockerStats::block_read`].
+	 */
+	blockWrite: string | null,
 };
 
 /**

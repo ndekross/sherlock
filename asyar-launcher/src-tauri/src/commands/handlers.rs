@@ -494,6 +494,7 @@ macro_rules! docker_commands {
                 $crate::commands::docker_status,
                 $crate::commands::docker_list_containers,
                 $crate::commands::docker_logs,
+                $crate::commands::docker_stats,
                 $crate::commands::docker_stop,
                 $crate::commands::docker_open_desktop,
             )

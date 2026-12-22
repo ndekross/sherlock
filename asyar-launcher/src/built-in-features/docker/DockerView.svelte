@@ -3,12 +3,16 @@
   import { t } from '../../services/i18n';
   import { logService } from '../../services/log/logService';
   import { LauncherListRow, Badge, EmptyState, LoadingState } from '../../components';
+  import { scrollSelectedIntoView, resetListScroll } from '../../lib/listScroll';
+  import { viewManager } from '../../services/extension/viewManager.svelte';
   import { dockerState } from './state.svelte';
 
   interface Props {
     extensionManager?: any;
   }
   let { extensionManager }: Props = $props();
+
+  let listContainer = $state<HTMLDivElement>();
 
   function rowSubtitle(container: { image: string; ports: string[] }): string {
     const ports = container.ports.join(', ');
@@ -20,17 +24,75 @@
   }
 
   function handleRowClick(id: string): void {
-    // First click selects; clicking the already-selected row toggles its logs,
-    // giving mouse users the same affordance as Enter.
+    // First click selects; clicking the already-selected row opens its
+    // dedicated detail view, giving mouse users the same affordance as Enter.
     if (dockerState.selectedId === id) {
-      dockerState.toggleLogs(id);
+      openDetail(id);
     } else {
       dockerState.select(id);
     }
   }
 
+  function openDetail(id: string): void {
+    dockerState.openDetail(id);
+    // Child views with `searchable: false` navigate through the viewManager
+    // directly (snippets precedent).
+    viewManager.navigateToView('docker/DetailView', { searchable: false });
+  }
+
+  // Keep the selected row visible as the selection moves across groups.
+  $effect(() => {
+    const order = dockerState.displayOrder;
+    const index = order.findIndex((c) => c.id === dockerState.selectedId);
+    const frame = requestAnimationFrame(() => {
+      if (!listContainer) return;
+      if (index >= 0) {
+        scrollSelectedIntoView(listContainer, index);
+      } else {
+        resetListScroll(listContainer);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  // Restore the scroll offset captured when the detail view covered this
+  // list. Declared after the scroll-into-view effect so its animation frame
+  // is registered later and therefore applied last — the restored offset
+  // wins over the initial scroll-to-selection. Runs once per mount; a null
+  // offset (fresh entry) simply marks the restore as done.
+  let scrollRestored = false;
+  $effect(() => {
+    if (scrollRestored) return;
+    const top = dockerState.listScrollTop;
+    if (top === null) {
+      scrollRestored = true;
+      return;
+    }
+    if (dockerState.detailId !== null) return; // detail covers the list; wait
+    if (dockerState.containers.length === 0 || !listContainer) return; // rows not rendered yet
+    const el = listContainer;
+    // Deliberately no cancel-on-cleanup: a re-run before the frame fires
+    // would cancel the pending restore and then skip it (the flag is only
+    // set inside the frame). Every scheduled frame checks the flag instead,
+    // so the first one to fire wins and the outcome is identical no matter
+    // how many frames were scheduled.
+    requestAnimationFrame(() => {
+      if (scrollRestored) return;
+      scrollRestored = true;
+      el.scrollTop = top;
+    });
+  });
+
+  // Enter opens the selected container's detail view — the primary-action
+  // label must say so (stopping the container is a ⌘K-only action), or the
+  // hint misleads.
+  // COMPAT(remove in 0.2.0): legacy label-only action mechanism.
+  $effect(() => {
+    const selected = dockerState.selected;
+    extensionManager?.setActiveViewActionLabel(selected ? t('features.docker.open_detail') : null);
+  });
+
   onMount(() => {
-    extensionManager?.setActiveViewActionLabel(t('features.docker.stop_container'));
     dockerState.load().catch((err) => {
       logService.error(`[DockerView] load failed: ${err}`);
     });
@@ -38,6 +100,13 @@
 
   onDestroy(() => {
     extensionManager?.setActiveViewActionLabel(null);
+    // Capture the scroll position only when the detail view is the reason
+    // this list is being covered (drill-down). A plain teardown — the user
+    // left Docker entirely — must not leave a stale offset behind, or the
+    // next fresh entry would open pre-scrolled.
+    if (dockerState.detailId !== null) {
+      dockerState.captureListScroll(listContainer?.scrollTop ?? null);
+    }
   });
 </script>
 
@@ -59,40 +128,34 @@
   {:else if dockerState.containers.length === 0}
     <EmptyState message={t('features.docker.no_containers')} description="" />
   {:else}
-    <div class="list custom-scrollbar">
-      {#each dockerState.containers as container (container.id)}
-        {@const expanded = dockerState.expandedId === container.id}
-        <LauncherListRow
-          title={rowTitle(container)}
-          subtitle={rowSubtitle(container)}
-          icon="icon:server"
-          selected={dockerState.selectedId === container.id}
-          onclick={() => handleRowClick(container.id)}
-        >
-          {#snippet trailing()}
-            <div class="trailing-badges">
-              <Badge
-                text={container.status}
-                variant={container.state === 'running' ? 'success' : 'default'}
-              />
-            </div>
-          {/snippet}
-        </LauncherListRow>
-        {#if expanded}
-          <div class="log-panel custom-scrollbar">
-            {#if dockerState.logsLoadingId === container.id}
-              <div class="log-loading text-caption">{t('features.docker.logs_loading')}</div>
-            {:else if dockerState.logsError}
-              <div class="log-error text-caption">{dockerState.logsError}</div>
-            {:else if dockerState.logsById[container.id]}
-              <pre class="log-text text-mono text-caption">{dockerState.logsById[container.id]
-                  .text}</pre>
-              {#if dockerState.logsById[container.id].truncated}
-                <div class="log-truncated text-caption">{t('features.docker.logs_truncated')}</div>
-              {/if}
-            {/if}
+    {@const sections = dockerState.sections}
+    {@const order = dockerState.displayOrder}
+    <div class="list custom-scrollbar" bind:this={listContainer}>
+      {#each sections as section (section.project)}
+        {#if section.project !== null || sections.length > 1}
+          <div class="list-section">
+            {section.project ?? t('features.docker.standalone_section')}
           </div>
         {/if}
+        {#each section.containers as container (container.id)}
+          <LauncherListRow
+            data-index={order.indexOf(container)}
+            title={rowTitle(container)}
+            subtitle={rowSubtitle(container)}
+            icon="icon:server"
+            selected={dockerState.selectedId === container.id}
+            onclick={() => handleRowClick(container.id)}
+          >
+            {#snippet trailing()}
+              <div class="trailing-badges">
+                <Badge
+                  text={container.status}
+                  variant={container.state === 'running' ? 'success' : 'default'}
+                />
+              </div>
+            {/snippet}
+          </LauncherListRow>
+        {/each}
       {/each}
     </div>
   {/if}
@@ -118,33 +181,5 @@
     gap: var(--space-2);
     margin-left: auto;
     flex-shrink: 0;
-  }
-
-  /* Inline log well under the expanded row: a recessed surface (bg-tertiary),
-     capped at four row heights so one container never dominates the list. */
-  .log-panel {
-    margin: 0 var(--space-3) var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    max-height: calc(var(--shell-row-h) * 4);
-    overflow-y: auto;
-    background: var(--bg-tertiary);
-    border-radius: var(--radius-sm);
-  }
-
-  .log-text {
-    margin: 0;
-    white-space: pre-wrap;
-    word-break: break-word;
-    color: var(--text-secondary);
-  }
-
-  .log-loading,
-  .log-error,
-  .log-truncated {
-    color: var(--text-tertiary);
-  }
-
-  .log-error {
-    color: var(--accent-danger);
   }
 </style>

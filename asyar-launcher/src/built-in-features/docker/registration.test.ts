@@ -41,6 +41,7 @@ const mockStopContainer = vi.fn();
 const mockStatus = vi.fn();
 const mockList = vi.fn();
 const mockLogs = vi.fn();
+const mockStats = vi.fn();
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(undefined),
@@ -58,6 +59,7 @@ vi.mock('../../lib/ipc/dockerCommands', () => ({
   dockerStatus: () => mockStatus(),
   dockerListContainers: () => mockList(),
   dockerLogs: (id: string) => mockLogs(id),
+  dockerStats: (id: string) => mockStats(id),
   dockerStopContainer: (id: string) => mockStopContainer(id),
   dockerOpenDesktop: () => mockOpenDesktop(),
 }));
@@ -167,7 +169,12 @@ vi.mock('../../services/envService', () => ({
 import { ExtensionLoader } from '../../services/extension/ExtensionLoader';
 import { getBuiltInManifest, isBuiltInFeature } from '../../services/extension/extensionDiscovery';
 import { extensionLoaderService } from '../../services/extensionLoaderService';
-import dockerExtension, { DOCKER_VIEW_PATH, DockerView } from './index';
+import dockerExtension, {
+  DOCKER_VIEW_PATH,
+  DOCKER_DETAIL_VIEW_PATH,
+  DockerView,
+  DetailView,
+} from './index';
 // What `loadBuiltInFeatures` stores per built-in: the eager-globbed module
 // namespace (default export + named view exports), not the default alone.
 import * as dockerNamespace from './index';
@@ -332,6 +339,20 @@ describe('docker built-in registration (real loader path)', () => {
     // The manifest's containers command must declare the same component.
     const containersCmd = dockerManifest.commands.find((c: any) => c.id === 'containers');
     expect(containersCmd.component).toBe(viewName);
+  });
+
+  it('the detail view path resolves to the exported DetailView component', () => {
+    // Drill-down uses the same resolution pattern as the list view:
+    // `module[viewName]` for `docker/DetailView`.
+    const [extensionId, viewName] = DOCKER_DETAIL_VIEW_PATH.split('/');
+    expect(extensionId).toBe('docker');
+    expect(viewName).toBe('DetailView');
+
+    const moduleAny = dockerNamespace as any;
+    const resolved = moduleAny[viewName] ?? moduleAny.default?.[viewName];
+    expect(resolved).toBeDefined();
+    expect(typeof resolved).toBe('function');
+    expect(resolved).toBe(DetailView);
   });
 
   it('selecting "Open Docker Desktop" runs the background command without navigating', async () => {

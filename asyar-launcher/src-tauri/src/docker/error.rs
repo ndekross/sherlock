@@ -32,6 +32,11 @@ pub enum DockerError {
     /// Input rejected before anything was spawned (bad container ID, …).
     #[error("{0}")]
     Validation(String),
+
+    /// The command exited zero but its output did not match the expected
+    /// shape (Docker schema drift, empty capture, …).
+    #[error("docker command produced unparseable output: {0}")]
+    MalformedOutput(String),
 }
 
 impl From<DockerError> for AppError {
@@ -62,6 +67,9 @@ impl From<DockerError> for AppError {
             }
             DockerError::Platform(s) => AppError::Platform(s),
             DockerError::Validation(s) => AppError::Validation(s),
+            DockerError::MalformedOutput(s) => {
+                AppError::Other(format!("Unexpected Docker output: {s}"))
+            }
         }
     }
 }
@@ -135,6 +143,15 @@ mod tests {
         assert!(
             matches!(p, AppError::Platform(ref s) if s == "macos only"),
             "got {p:?}"
+        );
+    }
+
+    #[test]
+    fn malformed_output_maps_to_other_with_context() {
+        let e: AppError = DockerError::MalformedOutput("no parseable row".into()).into();
+        assert!(
+            matches!(e, AppError::Other(ref s) if s.contains("no parseable row")),
+            "got {e:?}"
         );
     }
 }
